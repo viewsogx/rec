@@ -18,13 +18,14 @@ impl Project {
     pub fn ignores(&self, path: &Path) -> bool {
         let path = normalize_path(path);
         for ignored in &self.ignore {
-            let mut ignore: &str = ignored;
+            let mut full: &str = &["/", ignored].concat();
             if let Some(stripped) = ignored.strip_prefix("*") {
-                ignore = stripped;
+                full = stripped;
             } else if let Some(stripped) = ignored.strip_suffix("*") {
-                ignore = stripped;
+                full = stripped;
             }
-            if path.contains(ignore) {
+
+            if path.contains(full) {
                 return true;
             }
         }
