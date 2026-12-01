@@ -3,6 +3,8 @@ use std::path::Path;
 use rusqlite_from_row::FromRow;
 use serde::{Deserialize, Serialize};
 
+use crate::utils::normalize_path;
+
 #[derive(Debug, Serialize, Deserialize, Default)]
 pub struct Project {
     pub ignore: Vec<String>,
@@ -13,9 +15,14 @@ pub struct Project {
 }
 
 impl Project {
-    pub fn ignores(&self, path: &String) -> bool {
-        if self.ignore.contains(path) {
-            return true;
+    pub fn ignores(&self, path: &Path) -> bool {
+        let path = normalize_path(path);
+        for ignored in &self.ignore {
+            if path.contains(ignored) {
+                println!("{path:?}");
+
+                return true;
+            }
         }
         false
     }

@@ -1,4 +1,7 @@
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::{
+    path::Path,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use nanoid::nanoid;
 
@@ -14,4 +17,14 @@ pub fn generate_id(len: u8) -> String {
     ];
 
     nanoid!(len as usize, &HEX)
+}
+
+pub fn normalize_path(path: &Path) -> String {
+    let path = &path.to_string_lossy();
+    let path = path
+        .strip_prefix(r"\\?\")
+        .or_else(|| path.strip_prefix(r"\\?\UNC\").map(|p| p))
+        .unwrap_or(path);
+
+    path.replace('\\', "/")
 }

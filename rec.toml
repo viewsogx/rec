@@ -1,6 +1,16 @@
 [config]
 name = "rec"
-ignore = ["target", ".git", "rec.exe", "rec-cli/wix", "rec-core/Cargo.toml", "*.md", "Cargo*", "LICENSE", "*.toml"]
+ignore = [
+    "target",
+    ".git",
+    "rec.exe",
+    "LICENSE",
+    "rec-cli/wix",
+    "rec-core/Cargo.toml",
+    "*.md",
+    "Cargo*",
+    "*.toml",
+]
 remote = "https://recbase.live/viewsogx"
 branch = "main"
 id = "9ccc861b"
