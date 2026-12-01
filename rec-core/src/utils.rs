@@ -23,7 +23,7 @@ pub fn normalize_path(path: &Path) -> String {
     let path = &path.to_string_lossy();
     let path = path
         .strip_prefix(r"\\?\")
-        .or_else(|| path.strip_prefix(r"\\?\UNC\").map(|p| p))
+        .or_else(|| path.strip_prefix(r"\\?\UNC\"))
         .unwrap_or(path);
 
     path.replace('\\', "/")
