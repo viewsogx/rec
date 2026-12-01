@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use rusqlite_from_row::FromRow;
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +10,15 @@ pub struct Project {
     pub remote: String,
     pub branch: String,
     pub id: Option<String>,
+}
+
+impl Project {
+    pub fn is_ignored(&self, path: &String) -> bool {
+        if self.ignore.contains(path) {
+            return true;
+        }
+        false
+    }
 }
 
 #[derive(Deserialize, Serialize)]
