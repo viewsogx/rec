@@ -51,7 +51,7 @@ fn save_files(
         let file_name = path.file_name().unwrap().to_string_lossy().to_string();
         let absolute_path = path.canonicalize()?.to_string_lossy().to_string();
 
-        if project.is_ignored(&file_name) {
+        if project.ignores(&file_name) {
             continue;
         }
         if path.is_dir() {
@@ -153,7 +153,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         saved_paths.push(&file.file_name);
         let file_path = Path::new(&file.file_name);
         let file_name = &file_path.file_name().unwrap().to_string_lossy().to_string();
-        if file_name == "rec.toml" || project.is_ignored(file_name) {
+        if file_name == "rec.toml" || project.ignores(file_name) {
             continue;
         }
 
@@ -185,7 +185,7 @@ fn delete_not_saved(path: &Path, project: &Project, saved_paths: &[&String]) -> 
     for entry in fs::read_dir(path)? {
         let entry = entry?.path();
         let file_name = entry.file_name().unwrap().to_string_lossy().to_string();
-        if project.is_ignored(&file_name) {
+        if project.ignores(&file_name) {
             continue;
         }
 

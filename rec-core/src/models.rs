@@ -13,7 +13,7 @@ pub struct Project {
 }
 
 impl Project {
-    pub fn is_ignored(&self, path: &String) -> bool {
+    pub fn ignores(&self, path: &String) -> bool {
         if self.ignore.contains(path) {
             return true;
         }
