@@ -10,8 +10,14 @@ use std::{
     fs::{self},
     path::Path,
 };
+use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
+pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
+    dirs::data_dir()
+        .expect("Could not determine data directory")
+        .join(".rec")
+});
 
 /// Saves the current working directory and returns the files that were too
 /// large to be stored.
@@ -75,10 +81,7 @@ fn save_files(
             let file_content = fs::read(&path)?;
             let file_hash = blake3::hash(&file_content).to_hex().to_string();
 
-            let data_dir = dirs::data_dir()
-                .expect("no data dir")
-                .join(".rec")
-                .join("data");
+            let data_dir = DATA_DIR.join("data");
             fs::create_dir_all(&data_dir)?;
             let data_dir = data_dir.join(&file_hash);
 
@@ -159,11 +162,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
 
         let size: usize = file.size.parse()?;
 
-        let data_dir = dirs::data_dir()
-            .expect("no data dir")
-            .join(".rec")
-            .join("data")
-            .join(&file.hash);
+        let data_dir = DATA_DIR.join("data").join(&file.hash);
         let Ok(data) = fs::read(data_dir) else {
             return Err(anyhow!("No save found for file: {}", file.file_name));
         };

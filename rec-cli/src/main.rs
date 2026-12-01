@@ -4,7 +4,7 @@ use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{Config, Project};
 use rec_core::utils::generate_id;
-use rec_core::{init, load, list, save};
+use rec_core::{DATA_DIR, init, list, load, save};
 use rusqlite::Connection;
 use std::{env, fs, io, path::Path, process::exit};
 
@@ -106,7 +106,7 @@ fn load_project() -> Option<Project> {
 }
 
 fn open_db() -> Option<Connection> {
-    let data_dir = dirs::data_dir().expect("no data dir").join(".rec");
+    let data_dir = DATA_DIR.as_path();
 
     if let Err(err) = fs::create_dir_all(data_dir.join("db")) {
         eprintln!("Couldn't create data directory:\n{}", err.to_string());
@@ -114,7 +114,7 @@ fn open_db() -> Option<Connection> {
     }
 
     #[cfg(windows)]
-    hf::hide(&data_dir).unwrap();
+    hf::hide(data_dir).unwrap();
 
     match Connection::open(data_dir.join("db").join("data.sqlite")) {
         Ok(db) => Some(db),
