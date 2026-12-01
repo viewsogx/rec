@@ -14,10 +14,10 @@ Build and install the CLI from a clone of this repository:
 cargo install --path rec-cli
 ```
 
-Or run it directly from the repository:
+Or run it directly from the repository (running without a command displays help):
 
 ```sh
-cargo run -p rec-cli -- --help
+cargo run -p rec-cli
 ```
 
 ## Quick start
@@ -36,7 +36,7 @@ rec list 10
 rec load <save-id>
 ```
 
-The CLI also accepts these aliases: `i` for `init`, `s` for `save`, `ls` for `list`, and `ld` for `load`. Running `rec` without a command displays the command help.
+The CLI also accepts these aliases: `i` for `init`, `s` for `save`, `ls` for `list`, and `ld` for `load`.
 
 ## Project configuration
 
