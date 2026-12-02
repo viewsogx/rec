@@ -72,8 +72,10 @@ fn status_command(args: &[String]) {
         );
         return;
     }
-
-    let Ok(unsaved_files) = status() else {
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    let Ok(unsaved_files) = status(&db, &project) else {
         eprintln!("Failed to query status of project.");
         return;
     };

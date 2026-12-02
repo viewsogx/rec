@@ -135,7 +135,7 @@ pub fn init() -> Result<(), Error> {
 }
 
 /// Returns all unsaved filenames and their line counts
-pub fn status() -> Result<Vec<ChangedFile>, Error> {
+pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
     Ok(vec![ChangedFile {
         file_name: "asd.txt".into(),
         added_lines: 20,
