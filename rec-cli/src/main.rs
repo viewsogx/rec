@@ -73,15 +73,29 @@ fn status_command(args: &[String]) {
         return;
     }
 
-    let toml: String = get_toml_file().unwrap();
-
-    let Ok(status) = status() else {
+    let Ok(unsaved_files) = status() else {
         eprintln!("Failed to query status of project.");
         return;
     };
+    if unsaved_files.len() == 0 {
+        println!("Showing project status: {}", "0 unsaved files".cyan());
+    } else {
+        println!(
+            "Showing project status: {}",
+            format!("{} unsaved files", unsaved_files.len()).yellow()
+        );
+    }
+    for file in unsaved_files {
+        println!(
+            "\t{}\t{}/{}",
+            file.file_name,
+            format!("+{}", file.added_lines).green(),
+            format!("-{}", file.removed_lines).red()
+        )
+    }
 }
 
-fn get_toml_file() -> Option<String> {
+fn load_project() -> Option<Project> {
     let Ok(toml) = fs::read_to_string("rec.toml") else {
         eprintln!("{} file couldn't be found.", "rec.toml".red());
         println!(
@@ -102,11 +116,6 @@ fn get_toml_file() -> Option<String> {
         }
         return None;
     };
-    Some(toml)
-}
-
-fn load_project() -> Option<Project> {
-    let toml: String = get_toml_file()?;
 
     let Ok(config): Result<Config, _> = toml::from_str(&toml) else {
         eprintln!("Parsing error: Invalid rec.toml file");

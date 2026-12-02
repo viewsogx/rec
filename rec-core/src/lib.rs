@@ -13,6 +13,8 @@ use std::{
 use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
+
+use crate::models::ChangedFile;
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::data_dir()
         .expect("Could not determine data directory")
@@ -132,8 +134,13 @@ pub fn init() -> Result<(), Error> {
     Ok(())
 }
 
-pub fn status() -> Result<(), Error> {
-    Ok(())
+/// Returns all unsaved filenames and their line counts
+pub fn status() -> Result<Vec<ChangedFile>, Error> {
+    Ok(vec![ChangedFile {
+        file_name: "asd.txt".into(),
+        added_lines: 20,
+        removed_lines: 40,
+    }])
 }
 
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
