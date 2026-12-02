@@ -132,6 +132,10 @@ pub fn init() -> Result<(), Error> {
     Ok(())
 }
 
+pub fn status() -> Result<(), Error> {
+    Ok(())
+}
+
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}";"#,

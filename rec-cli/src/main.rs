@@ -4,7 +4,7 @@ use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{Config, Project};
 use rec_core::utils::generate_id;
-use rec_core::{DATA_DIR, init, list, load, save};
+use rec_core::{DATA_DIR, init, list, load, save, status};
 use rusqlite::Connection;
 use std::{env, fs, io, path::Path, process::exit};
 
@@ -63,8 +63,25 @@ fn init_command(args: &[String]) {
     }
     println!("{}", "Successfully initialized project.".bright_green());
 }
+fn status_command(args: &[String]) {
+    if args.len() > 1 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} status",
+            "(0)".red(),
+            "rec".yellow()
+        );
+        return;
+    }
 
-fn load_project() -> Option<Project> {
+    let toml: String = get_toml_file().unwrap();
+
+    let Ok(status) = status() else {
+        eprintln!("Failed to query status of project.");
+        return;
+    };
+}
+
+fn get_toml_file() -> Option<String> {
     let Ok(toml) = fs::read_to_string("rec.toml") else {
         eprintln!("{} file couldn't be found.", "rec.toml".red());
         println!(
@@ -85,6 +102,11 @@ fn load_project() -> Option<Project> {
         }
         return None;
     };
+    Some(toml)
+}
+
+fn load_project() -> Option<Project> {
+    let toml: String = get_toml_file()?;
 
     let Ok(config): Result<Config, _> = toml::from_str(&toml) else {
         eprintln!("Parsing error: Invalid rec.toml file");
@@ -290,6 +312,7 @@ fn main() {
         "s" | "save" => save_command(&args),
         "ld" | "load" => load_command(&args),
         "ls" | "list" => list_command(&args),
+        "ss" | "status" => status_command(&args),
         _ => print_unknown_command(command),
     }
 }
