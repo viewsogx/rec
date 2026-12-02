@@ -4,7 +4,7 @@ use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{Config, Project};
 use rec_core::utils::generate_id;
-use rec_core::{DATA_DIR, init, list, load, save, status};
+use rec_core::{DATA_DIR, diff, init, list, load, save, status};
 use rusqlite::Connection;
 use std::{env, fs, io, path::Path, process::exit};
 
@@ -246,6 +246,29 @@ fn load_command(args: &[String]) {
     println!("Successfully restored save {}.", save_id.bright_green());
 }
 
+fn diff_command(args: &[String]) {
+    if args.len() != 2 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} diff {}",
+            "(1)".red(),
+            "rec".yellow(),
+            "<file_name>".cyan()
+        );
+        return;
+    }
+
+    let file_name = &args[1];
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+
+    let Ok(difference) = diff(&db, &project, file_name) else {
+        eprintln!("{}", "Error while querying diff.".red());
+        return;
+    };
+    println!("{difference:?}");
+}
+
 fn list_command(args: &[String]) {
     if args.len() != 2 {
         eprintln!(
@@ -324,6 +347,7 @@ fn main() {
         "ld" | "load" => load_command(&args),
         "ls" | "list" => list_command(&args),
         "ss" | "status" => status_command(&args),
+        "d" | "diff" => diff_command(&args),
         _ => print_unknown_command(command),
     }
 }

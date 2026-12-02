@@ -143,6 +143,18 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
     }])
 }
 
+pub fn diff(
+    db: &Connection,
+    project: &Project,
+    file_name: &String,
+) -> Result<Vec<ChangedFile>, Error> {
+    Ok(vec![ChangedFile {
+        file_name: "asd.txt".into(),
+        added_lines: 20,
+        removed_lines: 40,
+    }])
+}
+
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}";"#,
