@@ -148,6 +148,7 @@ pub fn diff(
     project: &Project,
     file_name: &String,
 ) -> Result<Vec<ChangedFile>, Error> {
+    // IF AUTHOR OF SAVE NOT "BACKUP", GET LAST SAVE
     Ok(vec![ChangedFile {
         file_name: "asd.txt".into(),
         added_lines: 20,
