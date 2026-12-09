@@ -12,7 +12,10 @@ use std::{
 };
 use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
-use zstd::bulk::{compress, decompress};
+use zstd::{
+    bulk::{compress, decompress},
+    zstd_safe::WriteBuf,
+};
 
 use crate::{models::ChangedFile, utils::normalize_path};
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
@@ -148,27 +151,46 @@ pub fn diff(
     project: &Project,
     file_name: &String,
 ) -> Result<Vec<ChangedFile>, Error> {
-    let current_file = fs::read(file_name)?;
+    let current_file = fs::read_to_string(file_name)?;
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT h.hash FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE h.file_name = ?1 LIMIT 1;"#,
+        r#"SELECT * FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE h.file_name = ?1 LIMIT 1;"#,
         project_id, project_id
     );
-    let file_name = Path::new(file_name)
-        .canonicalize()?
-        .to_string_lossy()
-        .to_string();
-    match db.query_one(&query, params![file_name], |row| row.get::<_, String>(0)) {
-        Ok(saved_file_hash) => {
-            let file_location = DATA_DIR.join("data").join(saved_file_hash);
-            let Ok(saved_file) = fs::read(file_location) else {
-                return Err(Error::msg(format!(
-                    "Unexpected error occurred while fetchs last save: {file_name}"
-                )));
-            };
+    let file_name = normalize_path(Path::new(&env::current_dir()?.join(file_name).as_path()));
+    match db.query_one(&query, params![file_name], File::try_from_row) {
+        Ok(saved_file) => {
+            let file_location =
+                normalize_path(DATA_DIR.join("data").join(saved_file.hash).as_path());
 
-            println!("current_file: {current_file:#?}");
-            println!("saved_file: {saved_file:#?}");
+            match fs::read(file_location) {
+                Ok(data) => {
+                    let size: usize = saved_file.size.parse()?;
+
+                    let decompressed = decompress(&data, size)?;
+                    let saved_file = String::from_utf8(decompressed)?;
+                    let saved_lines: Vec<&str> = saved_file.split("\n").collect();
+                    let current_lines: Vec<&str> = current_file.split("\n").collect();
+
+                    let length = if saved_lines.len() < current_lines.len() {
+                        saved_lines.len()
+                    } else {
+                        current_lines.len()
+                    };
+
+                    for i in 200..length {
+                        if saved_lines[i] != current_lines[i] {
+                            println!("line changed: {}", saved_lines[i])
+                        }
+                    }
+                }
+                Err(err) => {
+                    eprintln!("{err}");
+                    return Err(Error::msg(format!(
+                        "Error occurred when reading saved file: {file_name}"
+                    )));
+                }
+            }
         }
 
         Err(err) => {
