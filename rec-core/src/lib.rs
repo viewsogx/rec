@@ -151,9 +151,13 @@ pub fn diff(
     let current_file = fs::read(file_name)?;
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT h.hash FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE h.file_name = ?1 LIMIT 1"#,
+        r#"SELECT h.hash FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE h.file_name = ?1 LIMIT 1;"#,
         project_id, project_id
     );
+    let file_name = Path::new(file_name)
+        .canonicalize()?
+        .to_string_lossy()
+        .to_string();
     match db.query_one(&query, params![file_name], |row| row.get::<_, String>(0)) {
         Ok(saved_file_hash) => {
             let file_location = DATA_DIR.join("data").join(saved_file_hash);
