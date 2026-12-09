@@ -155,14 +155,21 @@ pub fn diff(
         project_id, project_id
     );
     let Ok(saved_file_hash): Result<String, _> =
-        db.query_one(&query, params![file_name], FromRow::from_row);
+        db.query_one(&query, params![file_name], |row| row.get(0))
     else {
         return Err(Error::msg(format!(
             "Unexpected error occurred while fetch last save: {file_name}"
         )));
     };
+    let file_location = DATA_DIR.join("data").join(saved_file_hash);
+    let Ok(saved_file) = fs::read(file_location) else {
+        return Err(Error::msg(format!(
+            "Unexpected error occurred while fetch last save: {file_name}"
+        )));
+    };
 
-    let Ok(saved_file) = fs::read(saved_file_hash);
+    println!("current_file: {current_file:#?}");
+    println!("saved_file: {saved_file:#?}");
 
     Ok(vec![])
 }
