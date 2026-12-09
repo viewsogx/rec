@@ -14,7 +14,7 @@ use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
-use crate::models::ChangedFile;
+use crate::{models::ChangedFile, utils::normalize_path};
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::data_dir()
         .expect("Could not determine data directory")
@@ -92,7 +92,7 @@ fn save_files(
                     compress(file_content.as_slice(), compression_level)?;
                 fs::write(data_dir, compressed_data)?
             }
-
+            let normalized_path = normalize_path(Path::new(&absolute_path));
             // INSERT NEW HASH
             let insert_query = format!(
                 r#"INSERT INTO "hashes_{}"
@@ -105,7 +105,7 @@ fn save_files(
                 params![
                     generate_id(8),
                     save_id,
-                    absolute_path,
+                    normalized_path,
                     file_hash,
                     file_size.to_string()
                 ],
@@ -151,25 +151,29 @@ pub fn diff(
     let current_file = fs::read(file_name)?;
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT hash FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE file_name = ? LIMIT 1;"#,
+        r#"SELECT h.hash FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE h.file_name = ?1 LIMIT 1"#,
         project_id, project_id
     );
-    let Ok(saved_file_hash): Result<String, _> =
-        db.query_one(&query, params![file_name], |row| row.get(0))
-    else {
-        return Err(Error::msg(format!(
-            "Unexpected error occurred while fetch last save: {file_name}"
-        )));
-    };
-    let file_location = DATA_DIR.join("data").join(saved_file_hash);
-    let Ok(saved_file) = fs::read(file_location) else {
-        return Err(Error::msg(format!(
-            "Unexpected error occurred while fetch last save: {file_name}"
-        )));
-    };
+    match db.query_one(&query, params![file_name], |row| row.get::<_, String>(0)) {
+        Ok(saved_file_hash) => {
+            let file_location = DATA_DIR.join("data").join(saved_file_hash);
+            let Ok(saved_file) = fs::read(file_location) else {
+                return Err(Error::msg(format!(
+                    "Unexpected error occurred while fetchs last save: {file_name}"
+                )));
+            };
 
-    println!("current_file: {current_file:#?}");
-    println!("saved_file: {saved_file:#?}");
+            println!("current_file: {current_file:#?}");
+            println!("saved_file: {saved_file:#?}");
+        }
+
+        Err(err) => {
+            eprintln!("{err}");
+            return Err(Error::msg(format!(
+                "Unexpected error occurred while fetch last save: {file_name}"
+            )));
+        }
+    }
 
     Ok(vec![])
 }

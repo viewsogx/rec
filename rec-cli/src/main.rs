@@ -262,11 +262,14 @@ fn diff_command(args: &[String]) {
         return;
     };
 
-    let Ok(difference) = diff(&db, &project, file_name) else {
-        eprintln!("{}", "Error while querying diff.".red());
-        return;
-    };
-    println!("{difference:?}");
+    match diff(&db, &project, file_name) {
+        Ok(difference) => {
+            println!("{difference:?}");
+        }
+        Err(err) => {
+            eprintln!("{}\n{err}", "Error while querying diff:".red());
+        }
+    }
 }
 
 fn list_command(args: &[String]) {
