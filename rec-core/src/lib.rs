@@ -148,12 +148,23 @@ pub fn diff(
     project: &Project,
     file_name: &String,
 ) -> Result<Vec<ChangedFile>, Error> {
-    // IF AUTHOR OF SAVE NOT "BACKUP", GET LAST SAVE
-    Ok(vec![ChangedFile {
-        file_name: "asd.txt".into(),
-        added_lines: 20,
-        removed_lines: 40,
-    }])
+    let current_file = fs::read(file_name)?;
+    let project_id = project.id.as_ref().unwrap();
+    let query = format!(
+        r#"SELECT hash FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE file_name = ? LIMIT 1;"#,
+        project_id, project_id
+    );
+    let Ok(saved_file_hash): Result<String, _> =
+        db.query_one(&query, params![file_name], FromRow::from_row);
+    else {
+        return Err(Error::msg(format!(
+            "Unexpected error occurred while fetch last save: {file_name}"
+        )));
+    };
+
+    let Ok(saved_file) = fs::read(saved_file_hash);
+
+    Ok(vec![])
 }
 
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
@@ -174,7 +185,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     if files.len() == 0 {
         return Err(Error::msg("No matching save found"));
     }
-    save(db, &format!("<< Loaded save: {save_id} >>"), project)?;
+
     let mut saved_paths: Vec<&String> = Vec::new();
     for file in &files {
         saved_paths.push(&file.file_name);
