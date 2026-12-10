@@ -6,6 +6,7 @@ use models::{Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
 use std::{
+    cmp::min,
     env,
     fs::{self},
     path::Path,
@@ -172,15 +173,15 @@ pub fn diff(
                     let saved_lines: Vec<&str> = saved_file.split("\n").collect();
                     let current_lines: Vec<&str> = current_file.split("\n").collect();
 
-                    let length = if saved_lines.len() < current_lines.len() {
-                        saved_lines.len()
-                    } else {
-                        current_lines.len()
-                    };
+                    let length = min(saved_lines.len(), current_lines.len());
 
-                    for i in 200..length {
+                    let mut i = 0;
+                    while i < length {
                         if saved_lines[i] != current_lines[i] {
-                            println!("line changed: {}", saved_lines[i])
+                            println!("line changed: {}", saved_lines[i]);
+                            i -= 1;
+                        } else {
+                            i += 2;
                         }
                     }
                 }
