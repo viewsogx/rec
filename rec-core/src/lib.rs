@@ -155,35 +155,26 @@ pub fn diff(
     let current_file = fs::read_to_string(file_name)?;
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" h INNER JOIN "saves_{}" s on s.id = h.save_id WHERE h.file_name = ?1 LIMIT 1;"#,
+        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
         project_id, project_id
     );
     let file_name = normalize_path(Path::new(&env::current_dir()?.join(file_name).as_path()));
     match db.query_one(&query, params![file_name], File::try_from_row) {
-        Ok(saved_file) => {
+        Ok(saved_file_struct) => {
             let file_location =
-                normalize_path(DATA_DIR.join("data").join(saved_file.hash).as_path());
+                normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path());
 
             match fs::read(file_location) {
                 Ok(data) => {
-                    let size: usize = saved_file.size.parse()?;
-
+                    let size: usize = saved_file_struct.size.parse()?;
                     let decompressed = decompress(&data, size)?;
+
                     let saved_file = String::from_utf8(decompressed)?;
-                    let saved_lines: Vec<&str> = saved_file.split("\n").collect();
-                    let current_lines: Vec<&str> = current_file.split("\n").collect();
+                    let current_lines: Vec<&str> = current_file.split("\r\n").collect();
+                    let saved_lines: Vec<&str> = saved_file.split("\r\n").collect();
 
-                    let length = min(saved_lines.len(), current_lines.len());
-
-                    let mut i = 0;
-                    while i < length {
-                        if saved_lines[i] != current_lines[i] {
-                            println!("line changed: {}", saved_lines[i]);
-                            i -= 1;
-                        } else {
-                            i += 2;
-                        }
-                    }
+                    // TODO: FIND CHANGES
+                    let length = min(saved_file.len(), current_file.len());
                 }
                 Err(err) => {
                     eprintln!("{err}");
