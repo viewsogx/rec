@@ -169,7 +169,7 @@ pub fn diff(
                     let size: usize = saved_file_struct.size.parse()?;
                     let decompressed = decompress(&data, size)?;
 
-                    let saved_file = String::from_utf8(decompressed)?;
+                    let saved_file = String::from_utf8_lossy(decompressed.as_slice());
                     let current_lines: Vec<&str> = current_file.split("\r\n").collect();
                     let saved_lines: Vec<&str> = saved_file.split("\r\n").collect();
 
