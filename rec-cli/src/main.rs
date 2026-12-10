@@ -263,8 +263,24 @@ fn diff_command(args: &[String]) {
     };
 
     match diff(&db, &project, file_name) {
-        Ok(difference) => {
-            println!("{difference:?}");
+        Ok(changes) => {
+            if changes.is_empty() {
+                println!("No changes.");
+                return;
+            }
+            for change in changes {
+                let sign = if change.added {
+                    "+".bright_green()
+                } else {
+                    "-".red()
+                };
+                let content = if change.added {
+                    change.content.bright_green()
+                } else {
+                    change.content.red()
+                };
+                println!("{sign}{}: {content}", change.line_number);
+            }
         }
         Err(err) => {
             eprintln!("{}\n{err}", "Error while querying diff:".red());

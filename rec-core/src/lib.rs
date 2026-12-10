@@ -2,17 +2,13 @@ pub mod models;
 pub mod utils;
 
 use anyhow::{Error, anyhow};
-use models::{Config, File, Project, Save, ShortFile};
+use models::{ChangedLine, Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
-use std::{
-    cmp::min,
-    env,
-    fs::{self},
-    path::Path,
-};
+use std::{env, fs, path::Path};
 use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
+use zstd::zstd_safe;
 use zstd::{
     bulk::{compress, decompress},
     zstd_safe::WriteBuf,
@@ -151,15 +147,15 @@ pub fn diff(
     db: &Connection,
     project: &Project,
     file_name: &String,
-) -> Result<Vec<ChangedFile>, Error> {
+) -> Result<Vec<ChangedLine>, Error> {
     let current_file = fs::read_to_string(file_name)?;
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
         project_id, project_id
     );
-    let file_name = normalize_path(Path::new(&env::current_dir()?.join(file_name).as_path()));
-    match db.query_one(&query, params![file_name], File::try_from_row) {
+    let file_path = normalize_path(Path::new(&env::current_dir()?.join(file_name).as_path()));
+    match db.query_one(&query, params![file_path], File::try_from_row) {
         Ok(saved_file_struct) => {
             let file_location =
                 normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path());
@@ -170,30 +166,66 @@ pub fn diff(
                     let decompressed = decompress(&data, size)?;
 
                     let saved_file = String::from_utf8_lossy(decompressed.as_slice());
-                    let current_lines: Vec<&str> = current_file.split("\r\n").collect();
-                    let saved_lines: Vec<&str> = saved_file.split("\r\n").collect();
+                    let current_lines: Vec<&str> = current_file.lines().collect();
+                    let saved_lines: Vec<&str> = saved_file.lines().collect();
 
-                    // TODO: FIND CHANGES
-                    let length = min(saved_file.len(), current_file.len());
+                    return Ok(changed_lines(&saved_lines, &current_lines));
                 }
                 Err(err) => {
-                    eprintln!("{err}");
                     return Err(Error::msg(format!(
-                        "Error occurred when reading saved file: {file_name}"
+                        "Error occurred when reading saved file: {file_name}\n{err}"
                     )));
                 }
             }
         }
 
         Err(err) => {
-            eprintln!("{err}");
             return Err(Error::msg(format!(
-                "Unexpected error occurred while fetch last save: {file_name}"
+                "Unexpected error occurred while fetch last save: {file_name}\n{err}"
             )));
         }
     }
+}
 
-    Ok(vec![])
+/// Returns the added and removed lines between the saved and current version.
+fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLine> {
+    let mut lcs = vec![vec![0; current_lines.len() + 1]; saved_lines.len() + 1];
+    for i in (0..saved_lines.len()).rev() {
+        for j in (0..current_lines.len()).rev() {
+            lcs[i][j] = if saved_lines[i] == current_lines[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
+        }
+    }
+
+    let mut changes = Vec::new();
+    let (mut i, mut j) = (0, 0);
+    while i < saved_lines.len() || j < current_lines.len() {
+        if i < saved_lines.len() && j < current_lines.len() && saved_lines[i] == current_lines[j] {
+            i += 1;
+            j += 1;
+        } else if i < saved_lines.len()
+            && (j == current_lines.len() || lcs[i + 1][j] >= lcs[i][j + 1])
+        {
+            changes.push(ChangedLine {
+                line_number: i + 1,
+                added: false,
+                content: saved_lines[i].to_string(),
+            });
+            i += 1;
+        } else {
+            changes.push(ChangedLine {
+                line_number: j + 1,
+                added: true,
+                content: current_lines[j].to_string(),
+            });
+            j += 1;
+        }
+    }
+
+    changes
 }
 
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
