@@ -29,6 +29,7 @@ impl Project {
         for ignore in &self.ignore {
             builder.add(Glob::new(ignore)?);
             builder.add(Glob::new(&format!("**/{}", ignore))?);
+            builder.add(Glob::new(&format!("{}/**", ignore))?);
         }
         builder.add(Glob::new("rec.toml")?);
         let matcher = builder.build()?;
@@ -38,7 +39,7 @@ impl Project {
         Ok(self.matcher.get().unwrap())
     }
     pub fn ignores(&self, path: &Path) -> Result<bool, Error> {
-        let path = normalize_path(path);
+        let path = normalize_path(path)?;
         Ok(self.create_or_get_matcher()?.is_match(&path))
     }
 }

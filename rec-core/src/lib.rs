@@ -51,7 +51,7 @@ fn all_files_in(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
         if project.ignores(path.as_path())? {
             continue;
         }
-        let path = PathBuf::from_str(&normalize_path(&path))?;
+        let path = PathBuf::from_str(&normalize_path(&path)?)?;
 
         if path.is_dir() {
             files.extend(all_files_in(&path, project)?);
@@ -71,7 +71,7 @@ fn save_files(
 
     for path in all_files_in(dir, project)? {
         let file_name = path.file_name().unwrap().to_string_lossy().to_string();
-        let absolute_path = normalize_path(&path.canonicalize()?);
+        let absolute_path = normalize_path(&path)?;
         if path.is_dir() {
             continue;
         }
@@ -168,13 +168,11 @@ pub fn diff(
         r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
         project_id, project_id
     );
-    let file_name = normalize_path(Path::new(
-        &env::current_dir()?.join(file_name).canonicalize()?,
-    ));
+    let file_name = normalize_path(Path::new(&env::current_dir()?.join(file_name)))?;
     match db.query_one(&query, params![file_name], File::try_from_row) {
         Ok(saved_file_struct) => {
             let file_location =
-                normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path());
+                normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path())?;
 
             match fs::read(file_location) {
                 Ok(data) => {
@@ -313,7 +311,7 @@ fn delete_not_saved(
         }
         if !saved_paths
             .iter()
-            .any(|saved| saved == &entry.to_string_lossy())
+            .any(|saved| saved == &normalize_path(&entry).unwrap())
         {
             fs::remove_file(&entry)?;
         }

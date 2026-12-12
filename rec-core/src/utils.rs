@@ -3,6 +3,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use anyhow::Error;
 use nanoid::nanoid;
 
 pub fn get_timestamp() -> u64 {
@@ -19,15 +20,16 @@ pub fn generate_id(len: u8) -> String {
     nanoid!(len as usize, &HEX)
 }
 
-pub fn normalize_path(path: &Path) -> String {
-    let path = &path.to_string_lossy();
-    let path = path
-        .strip_prefix(r"\\?\")
-        .or_else(|| path.strip_prefix(r"\\?\UNC\"))
-        .unwrap_or(path);
+pub fn normalize_path(path: &Path) -> Result<String, Error> {
+    let path = path.canonicalize()?.to_string_lossy().replace('\\', "/");
 
-    path.replace('\\', "/")
-        .replace(r#"\"#, "/")
-        .trim_start_matches("./")
-        .to_string()
+    let path = if let Some(path) = path.strip_prefix("//?/UNC/") {
+        format!("//{path}")
+    } else if let Some(path) = path.strip_prefix("//?/") {
+        path.to_string()
+    } else {
+        path
+    };
+
+    Ok(path)
 }
