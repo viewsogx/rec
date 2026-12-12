@@ -332,21 +332,25 @@ fn list_command(args: &[String]) {
                     "\nSAVE LOGS - {} - showing last {limit} saves\n",
                     project.name.yellow()
                 );
-                println!("{}", "id\t\ttimestamp\tbranch\tcomment".red());
+                println!(
+                    "{}",
+                    format!(
+                        "{:<8}  {:<24}  {:<6}  {}",
+                        "id", "timestamp", "branch", "comment"
+                    )
+                    .red()
+                );
                 for save in saves {
                     let timestamp = format_timestamp(save.timestamp);
-                    if save.comment.len() > 20 {
-                        let comment: String = save.comment.chars().take(20).collect();
-                        println!(
-                            "{}\t{}\t{}\t{}...",
-                            save.id, timestamp, save.branch, comment
-                        )
+                    let comment: String = if save.comment.len() > 20 {
+                        save.comment.chars().take(20).collect::<String>() + "..."
                     } else {
-                        println!(
-                            "{}\t{}\t{}\t{}",
-                            save.id, timestamp, save.branch, save.comment
-                        )
-                    }
+                        save.comment
+                    };
+                    println!(
+                        "{:<8}  {:<24}  {:<6}  {}",
+                        save.id, timestamp, save.branch, comment
+                    )
                 }
             }
         }
