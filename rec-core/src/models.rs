@@ -30,7 +30,7 @@ impl Project {
             builder.add(Glob::new(ignore)?);
             builder.add(Glob::new(&format!("**/{}", ignore))?);
         }
-
+        builder.add(Glob::new("rec.toml")?);
         let matcher = builder.build()?;
 
         self.matcher.set(matcher).unwrap();
@@ -39,12 +39,6 @@ impl Project {
     }
     pub fn ignores(&self, path: &Path) -> Result<bool, Error> {
         let path = normalize_path(path);
-        if Path::new(&path)
-            .file_name()
-            .is_some_and(|name| name == "rec.toml")
-        {
-            return Ok(true);
-        };
         Ok(self.create_or_get_matcher()?.is_match(&path))
     }
 }

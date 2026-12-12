@@ -26,5 +26,8 @@ pub fn normalize_path(path: &Path) -> String {
         .or_else(|| path.strip_prefix(r"\\?\UNC\"))
         .unwrap_or(path);
 
-    path.replace('\\', "/").replace(r#"\"#, "/")
+    path.replace('\\', "/")
+        .replace(r#"\"#, "/")
+        .trim_start_matches("./")
+        .to_string()
 }
