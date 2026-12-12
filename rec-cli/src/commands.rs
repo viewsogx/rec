@@ -60,4 +60,29 @@ pub const ALL_COMMANDS: &[Command] = &[
         short: "sy",
         description: "Clones a remote repository or pulls the latest changes into the local repository",
     },
+    Command {
+        name: "help",
+        short: "h",
+        description: "Prints the help screen",
+    },
+    Command {
+        name: "update",
+        short: "up",
+        description: "Checks for updates for the rec CLI",
+    },
+    Command {
+        name: "help",
+        short: "h",
+        description: "Prints the help screen",
+    },
+    Command {
+        name: "ignore",
+        short: "ign",
+        description: "Configures the rec.toml for the current project",
+    },
+    Command {
+        name: "release",
+        short: "rel",
+        description: "Creates and pushes a release to a specified remote",
+    },
 ];

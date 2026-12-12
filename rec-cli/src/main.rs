@@ -365,6 +365,7 @@ fn main() {
         "ls" | "list" => list_command(&args),
         "ss" | "status" => status_command(&args),
         "d" | "diff" => diff_command(&args),
+        "h" | "help" | "--help" => print_all_commands(),
         _ => print_unknown_command(command),
     }
 }
