@@ -263,9 +263,9 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         return Err(Error::msg("No matching save found"));
     }
 
-    let mut saved_paths: Vec<&String> = Vec::new();
+    let mut saved_paths: Vec<String> = Vec::new();
     for file in &files {
-        saved_paths.push(&file.file_name);
+        saved_paths.push(file.file_name.to_string());
         let file_path = Path::new(&file.file_name);
         if project.ignores(file_path) {
             continue;
@@ -288,20 +288,33 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     }
 
     delete_not_saved(Path::new("."), project, &saved_paths)?;
+    save(
+        db,
+        &format!("<< Loaded save: {} >>", save_id).to_string(),
+        project,
+    )?;
     Ok(())
 }
 
-fn delete_not_saved(path: &Path, project: &Project, saved_paths: &[&String]) -> Result<(), Error> {
+fn delete_not_saved(
+    path: &Path,
+    project: &Project,
+    saved_paths: &Vec<String>,
+) -> Result<(), Error> {
     for entry in all_files_in(path, project)? {
+        if fs::metadata(&entry)?.len() > 2_100_000_000 {
+            continue;
+        }
         if entry.is_dir() {
             if fs::read_dir(&entry)?.next().is_none() {
                 fs::remove_dir(&entry)?;
             }
             continue;
         }
-
-        let existing_path = entry.canonicalize()?.to_string_lossy().to_string();
-        if !saved_paths.iter().any(|saved| **saved == existing_path) {
+        if !saved_paths
+            .iter()
+            .any(|saved| saved == &entry.to_string_lossy())
+        {
             fs::remove_file(&entry)?;
         }
     }
