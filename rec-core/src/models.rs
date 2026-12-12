@@ -1,4 +1,7 @@
-use std::path::Path;
+use std::{
+    path::{Path, PathBuf},
+    str::FromStr,
+};
 
 use rusqlite_from_row::FromRow;
 use serde::{Deserialize, Serialize};
@@ -17,6 +20,9 @@ pub struct Project {
 impl Project {
     pub fn ignores(&self, path: &Path) -> bool {
         let path = normalize_path(path);
+        if PathBuf::from_str(&path).unwrap().file_name().unwrap() == "rec.toml" {
+            return true;
+        }
         for ignored in &self.ignore {
             let mut full: &str = &["/", ignored].concat();
             if let Some(stripped) = ignored.strip_prefix("*") {

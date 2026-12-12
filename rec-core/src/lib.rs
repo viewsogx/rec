@@ -5,6 +5,7 @@ use anyhow::{Error, anyhow};
 use models::{ChangedLine, Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
+use std::str::FromStr;
 use std::{env, fs, path::Path};
 use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
@@ -45,13 +46,18 @@ VALUES ( ?, ?, ?, ?);"#,
     Ok(large_files)
 }
 
-fn all_files_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+fn all_files_in(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
     let mut files = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
+        if project.ignores(path.as_path()) {
+            continue;
+        }
+        let path = PathBuf::from_str(&normalize_path(&path))?;
+
         if path.is_dir() {
-            files.extend(all_files_in(&path)?);
+            files.extend(all_files_in(&path, project)?);
         }
         files.push(path);
     }
@@ -66,13 +72,10 @@ fn save_files(
 ) -> Result<Vec<ShortFile>, Error> {
     let mut large_files = Vec::new();
 
-    for path in all_files_in(dir)? {
+    for path in all_files_in(dir, project)? {
         let file_name = path.file_name().unwrap().to_string_lossy().to_string();
         let absolute_path = path.canonicalize()?.to_string_lossy().to_string();
 
-        if project.ignores(&path) {
-            continue;
-        }
         if path.is_dir() {
             continue;
         }
@@ -102,7 +105,7 @@ fn save_files(
             let compressed_data: Vec<u8> = compress(file_content.as_slice(), compression_level)?;
             fs::write(data_dir, compressed_data)?
         }
-        let normalized_path = normalize_path(Path::new(&absolute_path));
+
         // INSERT NEW HASH
         let insert_query = format!(
             r#"INSERT INTO "hashes_{}"
@@ -115,7 +118,7 @@ fn save_files(
             params![
                 generate_id(8),
                 save_id,
-                normalized_path,
+                absolute_path,
                 file_hash,
                 file_size.to_string()
             ],
@@ -145,6 +148,10 @@ pub fn init() -> Result<(), Error> {
 
 /// Returns all unsaved filenames and their line counts
 pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
+    for file in all_files_in(Path::new("."), project)? {
+        println!("{:?}", file.as_path())
+    }
+
     Ok(vec![ChangedFile {
         file_name: "asd.txt".into(),
         added_lines: 20,
@@ -260,8 +267,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     for file in &files {
         saved_paths.push(&file.file_name);
         let file_path = Path::new(&file.file_name);
-        let file_name = &file_path.file_name().unwrap().to_string_lossy().to_string();
-        if file_name == "rec.toml" || project.ignores(file_path) {
+        if project.ignores(file_path) {
             continue;
         }
 
@@ -286,11 +292,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
 }
 
 fn delete_not_saved(path: &Path, project: &Project, saved_paths: &[&String]) -> Result<(), Error> {
-    for entry in all_files_in(path)? {
-        if project.ignores(&entry) {
-            continue;
-        }
-
+    for entry in all_files_in(path, project)? {
         if entry.is_dir() {
             if fs::read_dir(&entry)?.next().is_none() {
                 fs::remove_dir(&entry)?;

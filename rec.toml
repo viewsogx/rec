@@ -9,7 +9,6 @@ ignore = [
     "rec-core/Cargo.toml",
     "*.md",
     "Cargo*",
-    "*.toml",
 ]
 remote = "https://recbase.live/viewsogx"
 branch = "main"
