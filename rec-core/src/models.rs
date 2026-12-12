@@ -60,6 +60,13 @@ pub struct ChangedFile {
     pub removed_lines: u32,
 }
 
+#[derive(Debug)]
+pub struct ChangedLine {
+    pub line_number: usize,
+    pub added: bool,
+    pub content: String,
+}
+
 #[derive(FromRow, Debug)]
 pub struct Save {
     pub id: String,
