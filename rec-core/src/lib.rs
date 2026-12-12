@@ -6,14 +6,11 @@ use models::{ChangedLine, Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
 use std::str::FromStr;
+use std::sync::OnceLock;
 use std::{env, fs, path::Path};
 use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
-use zstd::zstd_safe;
-use zstd::{
-    bulk::{compress, decompress},
-    zstd_safe::WriteBuf,
-};
+use zstd::bulk::{compress, decompress};
 
 use crate::{models::ChangedFile, utils::normalize_path};
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
@@ -51,7 +48,7 @@ fn all_files_in(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
-        if project.ignores(path.as_path()) {
+        if project.ignores(path.as_path())? {
             continue;
         }
         let path = PathBuf::from_str(&normalize_path(&path))?;
@@ -140,6 +137,7 @@ pub fn init() -> Result<(), Error> {
         ignore: Vec::new(),
         remote: "https://recbase.live/[username]".into(),
         id: Some(generate_id(8)),
+        matcher: OnceLock::new(),
     };
     let config = Config { config: project };
     fs::write("rec.toml", toml::to_string_pretty(&config)?)?;
@@ -148,6 +146,7 @@ pub fn init() -> Result<(), Error> {
 
 /// Returns all unsaved filenames and their line counts
 pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
+    let _ = db;
     for file in all_files_in(Path::new("."), project)? {
         println!("{:?}", file.as_path())
     }
@@ -267,7 +266,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     for file in &files {
         saved_paths.push(file.file_name.to_string());
         let file_path = Path::new(&file.file_name);
-        if project.ignores(file_path) {
+        if project.ignores(file_path)? {
             continue;
         }
 

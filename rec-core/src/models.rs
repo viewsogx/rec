@@ -1,10 +1,8 @@
-use std::{
-    path::{Path, PathBuf},
-    str::FromStr,
-};
-
+use anyhow::Error;
+use globset::{self, Glob, GlobSet, GlobSetBuilder};
 use rusqlite_from_row::FromRow;
 use serde::{Deserialize, Serialize};
+use std::{path::Path, sync::OnceLock};
 
 use crate::utils::normalize_path;
 
@@ -15,27 +13,39 @@ pub struct Project {
     pub remote: String,
     pub branch: String,
     pub id: Option<String>,
+
+    #[serde(skip)]
+    pub matcher: OnceLock<GlobSet>,
 }
 
 impl Project {
-    pub fn ignores(&self, path: &Path) -> bool {
-        let path = normalize_path(path);
-        if PathBuf::from_str(&path).unwrap().file_name().unwrap() == "rec.toml" {
-            return true;
+    pub fn create_or_get_matcher(&self) -> Result<&GlobSet, Error> {
+        if let Some(matcher) = self.matcher.get() {
+            return Ok(matcher);
         }
-        for ignored in &self.ignore {
-            let mut full: &str = &["/", ignored].concat();
-            if let Some(stripped) = ignored.strip_prefix("*") {
-                full = stripped;
-            } else if let Some(stripped) = ignored.strip_suffix("*") {
-                full = stripped;
-            }
 
-            if path.contains(full) {
-                return true;
-            }
+        let mut builder = GlobSetBuilder::new();
+
+        for ignore in &self.ignore {
+            builder.add(Glob::new(ignore)?);
         }
-        false
+
+        let matcher = builder.build()?;
+
+        self.matcher.set(matcher).unwrap();
+
+        Ok(self.matcher.get().unwrap())
+    }
+    pub fn ignores(&self, path: &Path) -> Result<bool, Error> {
+        let path = normalize_path(path);
+        if Path::new(&path)
+            .file_name()
+            .is_some_and(|name| name == "rec.toml")
+        {
+            return Ok(true);
+        };
+        println!("asd: {:?}", &path);
+        Ok(self.create_or_get_matcher()?.is_match(&path))
     }
 }
 
