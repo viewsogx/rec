@@ -6,11 +6,11 @@ use std::{
 use anyhow::Error;
 use nanoid::nanoid;
 
-pub fn get_timestamp() -> u64 {
+pub fn get_timestamp() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
-        .as_millis() as u64
+        .as_millis() as i64
 }
 pub fn generate_id(len: u8) -> String {
     const HEX: [char; 16] = [

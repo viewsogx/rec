@@ -81,7 +81,7 @@ pub struct ChangedLine {
 #[derive(FromRow, Debug)]
 pub struct Save {
     pub id: String,
-    pub timestamp: String,
+    pub timestamp: i64,
     pub branch: String,
     pub comment: String,
 }

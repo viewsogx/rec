@@ -7,6 +7,7 @@ use rec_core::utils::generate_id;
 use rec_core::{DATA_DIR, diff, init, list, load, save, status};
 use rusqlite::Connection;
 use std::{env, fs, io, path::Path, process::exit};
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 fn print_all_commands() {
     println!(
@@ -167,7 +168,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
         "#
     );
     let create_save_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp TEXT NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL);"#
+        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL);"#
     );
 
     if let Err(err) = db
@@ -179,6 +180,13 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
     }
 
     true
+}
+
+fn format_timestamp(timestamp_ms: i64) -> String {
+    OffsetDateTime::from_unix_timestamp_nanos(timestamp_ms as i128 * 1_000_000)
+        .ok()
+        .and_then(|datetime| datetime.format(&Rfc3339).ok())
+        .unwrap_or_else(|| timestamp_ms.to_string())
 }
 
 fn open_project() -> Option<(Connection, Project)> {
@@ -326,16 +334,17 @@ fn list_command(args: &[String]) {
                 );
                 println!("{}", "id\t\ttimestamp\tbranch\tcomment".red());
                 for save in saves {
+                    let timestamp = format_timestamp(save.timestamp);
                     if save.comment.len() > 20 {
                         let comment: String = save.comment.chars().take(20).collect();
                         println!(
                             "{}\t{}\t{}\t{}...",
-                            save.id, save.timestamp, save.branch, comment
+                            save.id, timestamp, save.branch, comment
                         )
                     } else {
                         println!(
                             "{}\t{}\t{}\t{}",
-                            save.id, save.timestamp, save.branch, save.comment
+                            save.id, timestamp, save.branch, save.comment
                         )
                     }
                 }

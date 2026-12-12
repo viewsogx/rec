@@ -553,6 +553,7 @@ dependencies = [
  "rusqlite",
  "rusqlite-from-row",
  "serde",
+ "time",
  "toml",
  "zstd",
 ]

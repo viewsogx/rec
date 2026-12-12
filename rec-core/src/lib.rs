@@ -32,12 +32,7 @@ VALUES ( ?, ?, ?, ?);"#,
     );
     db.execute(
         &insert_query,
-        params![
-            save_id,
-            get_timestamp().to_string(),
-            &project.branch,
-            comment
-        ],
+        params![save_id, get_timestamp(), &project.branch, comment],
     )?;
 
     Ok(large_files)

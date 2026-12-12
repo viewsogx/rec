@@ -76,11 +76,6 @@ pub const ALL_COMMANDS: &[Command] = &[
         description: "Prints the help screen",
     },
     Command {
-        name: "ignore",
-        short: "ign",
-        description: "Configures the rec.toml for the current project",
-    },
-    Command {
         name: "release",
         short: "rel",
         description: "Creates and pushes a release to a specified remote",
