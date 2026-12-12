@@ -71,8 +71,7 @@ fn save_files(
 
     for path in all_files_in(dir, project)? {
         let file_name = path.file_name().unwrap().to_string_lossy().to_string();
-        let absolute_path = path.canonicalize()?.to_string_lossy().to_string();
-
+        let absolute_path = normalize_path(&path.canonicalize()?);
         if path.is_dir() {
             continue;
         }
@@ -169,8 +168,10 @@ pub fn diff(
         r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
         project_id, project_id
     );
-    let file_path = normalize_path(Path::new(&env::current_dir()?.join(file_name).as_path()));
-    match db.query_one(&query, params![file_path], File::try_from_row) {
+    let file_name = normalize_path(Path::new(
+        &env::current_dir()?.join(file_name).canonicalize()?,
+    ));
+    match db.query_one(&query, params![file_name], File::try_from_row) {
         Ok(saved_file_struct) => {
             let file_location =
                 normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path());
@@ -196,7 +197,7 @@ pub fn diff(
 
         Err(err) => {
             return Err(Error::msg(format!(
-                "Unexpected error occurred while fetch last save: {file_name}\n{err}"
+                "Unexpected error occurred while fetching last save: {file_name}\n{err}"
             )));
         }
     }

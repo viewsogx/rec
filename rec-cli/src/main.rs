@@ -327,12 +327,10 @@ fn list_command(args: &[String]) {
                 println!("{}", "id\t\ttimestamp\tbranch\tcomment".red());
                 for save in saves {
                     if save.comment.len() > 20 {
+                        let comment: String = save.comment.chars().take(20).collect();
                         println!(
-                            "{}\t{}\t{}\t{:?}...",
-                            save.id,
-                            save.timestamp,
-                            save.branch,
-                            &save.comment.chars().take(20)
+                            "{}\t{}\t{}\t{}...",
+                            save.id, save.timestamp, save.branch, comment
                         )
                     } else {
                         println!(
