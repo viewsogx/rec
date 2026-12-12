@@ -55,9 +55,8 @@ fn all_files_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
         let path = entry.path();
         if path.is_dir() {
             files.extend(all_files_in(&path)?);
-        } else {
-            files.push(path);
         }
+        files.push(path);
     }
     Ok(files)
 }
@@ -70,9 +69,7 @@ fn save_files(
 ) -> Result<Vec<ShortFile>, Error> {
     let mut large_files = Vec::new();
 
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
+    for path in all_files_in(dir)? {
         let file_name = path.file_name().unwrap().to_string_lossy().to_string();
         let absolute_path = path.canonicalize()?.to_string_lossy().to_string();
 
@@ -80,54 +77,52 @@ fn save_files(
             continue;
         }
         if path.is_dir() {
-            large_files.extend(save_files(db, &path, project, save_id)?);
+            continue;
+        }
+        let file_size = fs::metadata(&path)?.len();
+        if file_size > 2_100_000_000 {
+            large_files.push(ShortFile {
+                file_name,
+                size: file_size,
+            });
+            continue;
+        }
+        let compression_level = if file_size > 500_000_000 {
+            12
+        } else if file_size > 4_000_000 {
+            7
         } else {
-            let file_size = fs::metadata(&path)?.len();
-            if file_size > 2_100_000_000 {
-                large_files.push(ShortFile {
-                    file_name,
-                    size: file_size,
-                });
-                continue;
-            }
-            let compression_level = if file_size > 500_000_000 {
-                12
-            } else if file_size > 4_000_000 {
-                7
-            } else {
-                3
-            };
-            let file_content = fs::read(&path)?;
-            let file_hash = blake3::hash(&file_content).to_hex().to_string();
+            3
+        };
+        let file_content = fs::read(&path)?;
+        let file_hash = blake3::hash(&file_content).to_hex().to_string();
 
-            let data_dir = DATA_DIR.join("data");
-            fs::create_dir_all(&data_dir)?;
-            let data_dir = data_dir.join(&file_hash);
+        let data_dir = DATA_DIR.join("data");
+        fs::create_dir_all(&data_dir)?;
+        let data_dir = data_dir.join(&file_hash);
 
-            if !fs::exists(&data_dir)? {
-                let compressed_data: Vec<u8> =
-                    compress(file_content.as_slice(), compression_level)?;
-                fs::write(data_dir, compressed_data)?
-            }
-            let normalized_path = normalize_path(Path::new(&absolute_path));
-            // INSERT NEW HASH
-            let insert_query = format!(
-                r#"INSERT INTO "hashes_{}"
+        if !fs::exists(&data_dir)? {
+            let compressed_data: Vec<u8> = compress(file_content.as_slice(), compression_level)?;
+            fs::write(data_dir, compressed_data)?
+        }
+        let normalized_path = normalize_path(Path::new(&absolute_path));
+        // INSERT NEW HASH
+        let insert_query = format!(
+            r#"INSERT INTO "hashes_{}"
         (id, save_id, file_name, hash, size)
         VALUES ( ?, ?, ?, ?, ?);"#,
-                project.id.as_ref().unwrap()
-            );
-            db.execute(
-                &insert_query,
-                params![
-                    generate_id(8),
-                    save_id,
-                    normalized_path,
-                    file_hash,
-                    file_size.to_string()
-                ],
-            )?;
-        }
+            project.id.as_ref().unwrap()
+        );
+        db.execute(
+            &insert_query,
+            params![
+                generate_id(8),
+                save_id,
+                normalized_path,
+                file_hash,
+                file_size.to_string()
+            ],
+        )?;
     }
 
     Ok(large_files)
@@ -267,14 +262,12 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
 }
 
 fn delete_not_saved(path: &Path, project: &Project, saved_paths: &[&String]) -> Result<(), Error> {
-    for entry in fs::read_dir(path)? {
-        let entry = entry?.path();
+    for entry in all_files_in(path)? {
         if project.ignores(&entry) {
             continue;
         }
 
         if entry.is_dir() {
-            delete_not_saved(&entry, project, saved_paths)?;
             if fs::read_dir(&entry)?.next().is_none() {
                 fs::remove_dir(&entry)?;
             }
