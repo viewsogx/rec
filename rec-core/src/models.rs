@@ -28,6 +28,7 @@ impl Project {
 
         for ignore in &self.ignore {
             builder.add(Glob::new(ignore)?);
+            builder.add(Glob::new(&format!("**/{}", ignore))?);
         }
 
         let matcher = builder.build()?;
@@ -44,7 +45,6 @@ impl Project {
         {
             return Ok(true);
         };
-        println!("asd: {:?}", &path);
         Ok(self.create_or_get_matcher()?.is_match(&path))
     }
 }
