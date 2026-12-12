@@ -48,6 +48,20 @@ VALUES ( ?, ?, ?, ?);"#,
     Ok(large_files)
 }
 
+fn all_files_in(dir: &Path) -> Result<Vec<PathBuf>, Error> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            files.extend(all_files_in(&path)?);
+        } else {
+            files.push(path);
+        }
+    }
+    Ok(files)
+}
+
 fn save_files(
     db: &Connection,
     dir: &Path,
