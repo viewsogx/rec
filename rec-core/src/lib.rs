@@ -24,7 +24,6 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
 pub fn save(db: &Connection, comment: &str, project: &Project) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(8);
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
-
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
 ( id, timestamp, branch, comment)
@@ -65,7 +64,6 @@ fn save_files(
     save_id: &str,
 ) -> Result<Vec<ShortFile>, Error> {
     let mut large_files = Vec::new();
-    let mut saved_files = Vec::new();
     for path in get_directory(dir, project)? {
         if path.is_dir() {
             continue;
@@ -74,7 +72,7 @@ fn save_files(
         let file_size = fs::metadata(&path)?.len();
         if file_size > 2_100_000_000 {
             large_files.push(ShortFile {
-                file_name: absolute_path.clone(),
+                file_name: absolute_path,
                 size: file_size,
             });
             continue;
@@ -93,12 +91,10 @@ fn save_files(
         fs::create_dir_all(&data_dir)?;
         let data_dir = data_dir.join(&file_hash);
 
-        if fs::exists(&data_dir)? {
-            continue;
+        if !fs::exists(&data_dir)? {
+            let compressed_data: Vec<u8> = compress(file_content.as_slice(), compression_level)?;
+            fs::write(data_dir, compressed_data)?
         }
-
-        let compressed_data: Vec<u8> = compress(file_content.as_slice(), compression_level)?;
-        fs::write(data_dir, compressed_data)?;
 
         // INSERT NEW HASH
         let insert_query = format!(
@@ -117,13 +113,9 @@ fn save_files(
                 file_size.to_string()
             ],
         )?;
-        saved_files.push(absolute_path.to_string());
     }
-    if saved_files.len() == 0 {
-        Err(anyhow!("No files were saved."))
-    } else {
-        Ok(large_files)
-    }
+
+    Ok(large_files)
 }
 
 pub fn init() -> Result<(), Error> {
