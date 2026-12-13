@@ -126,8 +126,13 @@ fn load_project() -> Option<Project> {
     };
     let mut project = config.config;
 
-    // GENERATE PROJECT ID
-    if project.id.is_none() {
+    // CHECK OR GENERATE PROJECT ID
+    if let Some(id) = &project.id {
+        if !validate_id(id) {
+            eprintln!("Parsing error: Invalid id specified in rec.toml");
+            return None;
+        }
+    } else {
         let proj_id = generate_id(8);
         if let Err(err) = fs::write("rec.toml", format!("{toml}\nid = \"{proj_id}\"")) {
             eprintln!("Failed to update rec.toml:\n{}", err.to_string());
@@ -137,6 +142,10 @@ fn load_project() -> Option<Project> {
     }
 
     Some(project)
+}
+
+fn validate_id(id: &String) -> bool {
+    id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn open_db() -> Option<Connection> {
@@ -246,12 +255,15 @@ fn load_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
-
-    if let Err(error) = load(&db, save_id, &project) {
-        eprintln!("{error}");
-        return;
+    if validate_id(save_id) {
+        if let Err(error) = load(&db, save_id, &project) {
+            eprintln!("{error}");
+            return;
+        }
+        println!("Successfully restored save {}.", save_id.bright_green());
+    } else {
+        eprintln!("Specified save id is not in correct hex format!")
     }
-    println!("Successfully restored save {}.", save_id.bright_green());
 }
 
 fn diff_command(args: &[String]) {

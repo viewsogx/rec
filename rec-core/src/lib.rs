@@ -30,6 +30,7 @@ pub fn save(db: &Connection, comment: &str, project: &Project) -> Result<Vec<Sho
 VALUES ( ?, ?, ?, ?);"#,
         project.id.as_ref().unwrap()
     );
+
     db.execute(
         &insert_query,
         params![save_id, get_timestamp(), &project.branch, comment],
