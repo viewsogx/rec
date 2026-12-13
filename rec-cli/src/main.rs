@@ -77,32 +77,36 @@ fn status_command(args: &[String]) {
         return;
     };
 
-    let Ok(unsaved_files) = status(&db, &project) else {
-        eprintln!("Failed to query status of project.");
-        return;
-    };
-    if unsaved_files.len() == 0 {
-        println!("{}", "0 unsaved files".cyan());
-    } else {
-        println!(
-            "Showing project status: {}",
-            format!("{} unsaved files", unsaved_files.len()).yellow()
-        );
-        for file in unsaved_files {
-            let added_lines = file
-                .changed_lines
-                .iter()
-                .fold(0, |added, x| if x.added { added + 1 } else { added });
-            let removed_lines = file
-                .changed_lines
-                .iter()
-                .fold(0, |removed, x| if !x.added { removed + 1 } else { removed });
-            println!(
-                "\t{}/{:<10} {}",
-                format!("+{}", added_lines).green(),
-                format!("-{}", removed_lines).red(),
-                file.file_name,
-            )
+    match status(&db, &project) {
+        Err(err) => {
+            eprintln!("Failed to query status of project.\n{err}");
+            return;
+        }
+        Ok(unsaved_files) => {
+            if unsaved_files.len() == 0 {
+                println!("{}", "0 unsaved files".cyan());
+            } else {
+                println!(
+                    "Showing project status: {}",
+                    format!("{} unsaved files", unsaved_files.len()).yellow()
+                );
+                for file in unsaved_files {
+                    let added_lines = file
+                        .changed_lines
+                        .iter()
+                        .fold(0, |added, x| if x.added { added + 1 } else { added });
+                    let removed_lines = file
+                        .changed_lines
+                        .iter()
+                        .fold(0, |removed, x| if !x.added { removed + 1 } else { removed });
+                    println!(
+                        "\t{}/{:<10} {}",
+                        format!("+{}", added_lines).green(),
+                        format!("-{}", removed_lines).red(),
+                        file.file_name,
+                    )
+                }
+            }
         }
     }
 }

@@ -153,9 +153,7 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
                     });
                 }
             }
-            Err(err) => {
-                eprintln!("{file:?} : {err}")
-            }
+            Err(err) => return Err(anyhow!("{file:?} : {err}")),
         }
     }
 
