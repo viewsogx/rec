@@ -139,16 +139,27 @@ pub fn init() -> Result<(), Error> {
 
 /// Returns all unsaved filenames and their line counts
 pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
-    let _ = db;
+    let mut changed_files: Vec<ChangedFile> = Vec::new();
     for file in get_directory(Path::new("."), project)? {
-        println!("{:?}", file.as_path())
+        if file.is_dir() {
+            continue;
+        }
+        match diff(db, project, &file.to_string_lossy().to_string()) {
+            Ok(diff) => {
+                if !diff.is_empty() {
+                    changed_files.push(ChangedFile {
+                        file_name: file.to_string_lossy().to_string(),
+                        changed_lines: diff,
+                    });
+                }
+            }
+            Err(err) => {
+                eprintln!("{file:?} : {err}")
+            }
+        }
     }
 
-    Ok(vec![ChangedFile {
-        file_name: "asd.txt".into(),
-        added_lines: 20,
-        removed_lines: 40,
-    }])
+    Ok(changed_files)
 }
 
 pub fn diff(
@@ -158,11 +169,11 @@ pub fn diff(
 ) -> Result<Vec<ChangedLine>, Error> {
     let current_file = fs::read_to_string(file_name)?;
     let project_id = project.id.as_ref().unwrap();
+    let file_name = normalize_path(Path::new(file_name))?;
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
         project_id, project_id
     );
-    let file_name = normalize_path(Path::new(&env::current_dir()?.join(file_name)))?;
     match db.query_one(&query, params![file_name], File::try_from_row) {
         Ok(saved_file_struct) => {
             let file_location =

@@ -76,25 +76,34 @@ fn status_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
+
     let Ok(unsaved_files) = status(&db, &project) else {
         eprintln!("Failed to query status of project.");
         return;
     };
     if unsaved_files.len() == 0 {
-        println!("Showing project status: {}", "0 unsaved files".cyan());
+        println!("{}", "0 unsaved files".cyan());
     } else {
         println!(
             "Showing project status: {}",
             format!("{} unsaved files", unsaved_files.len()).yellow()
         );
-    }
-    for file in unsaved_files {
-        println!(
-            "\t{}\t{}/{}",
-            file.file_name,
-            format!("+{}", file.added_lines).green(),
-            format!("-{}", file.removed_lines).red()
-        )
+        for file in unsaved_files {
+            let added_lines = file
+                .changed_lines
+                .iter()
+                .fold(0, |added, x| if x.added { added + 1 } else { added });
+            let removed_lines = file
+                .changed_lines
+                .iter()
+                .fold(0, |removed, x| if !x.added { removed + 1 } else { removed });
+            println!(
+                "\t{}/{:<10} {}",
+                format!("+{}", added_lines).green(),
+                format!("-{}", removed_lines).red(),
+                file.file_name,
+            )
+        }
     }
 }
 

@@ -64,11 +64,10 @@ pub struct ShortFile {
     pub size: u64,
 }
 
-#[derive(FromRow, Debug)]
+#[derive(Debug)]
 pub struct ChangedFile {
     pub file_name: String,
-    pub added_lines: u32,
-    pub removed_lines: u32,
+    pub changed_lines: Vec<ChangedLine>,
 }
 
 #[derive(Debug)]
