@@ -71,6 +71,7 @@ pub struct ShortFile {
 pub struct ChangedFile {
     pub file_name: PathBuf,
     pub changed_lines: Vec<ChangedLine>,
+    pub created: bool
 }
 
 #[derive(Debug)]

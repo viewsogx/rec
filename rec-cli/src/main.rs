@@ -91,6 +91,13 @@ fn status_command(args: &[String]) {
                     format!("{} unsaved files", unsaved_files.len()).yellow()
                 );
                 for file in unsaved_files {
+                    if file.created && file.changed_lines.is_empty() {
+                        println!("\t{:<10}\t{:?}", "+Created".green(), file.file_name,);
+                        continue;
+                    } else if !file.created && file.changed_lines.is_empty() {
+                        println!("\t{:<10}\t{:?}", "-Deleted".red(), file.file_name,);
+                        continue;
+                    }
                     let added_lines = file
                         .changed_lines
                         .iter()
@@ -100,7 +107,7 @@ fn status_command(args: &[String]) {
                         .iter()
                         .fold(0, |removed, x| if !x.added { removed + 1 } else { removed });
                     println!(
-                        "\t{}/{:<10} {:?}",
+                        "\t{}/{:<10}\t{:?}",
                         format!("+{}", added_lines).green(),
                         format!("-{}", removed_lines).red(),
                         file.file_name,

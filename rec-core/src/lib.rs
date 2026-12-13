@@ -153,10 +153,22 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
                     changed_files.push(ChangedFile {
                         file_name: file,
                         changed_lines: diff,
+                        created: false,
                     });
                 }
             }
-            Err(err) => return Err(anyhow!("{file:?} : {err}")),
+            Err(cause) => {
+                if cause.to_string() == "created" {
+                    // file not saved -> display as created
+                    changed_files.push(ChangedFile {
+                        file_name: file,
+                        changed_lines: vec![],
+                        created: true,
+                    });
+                } else {
+                    return Err(cause);
+                }
+            }
         }
     }
 
@@ -195,10 +207,8 @@ pub fn diff(
             }
         }
 
-        Err(err) => {
-            return Err(Error::msg(format!(
-                "Unexpected error occurred while fetching last save: {file_path}\n{err}"
-            )));
+        Err(_) => {
+            return Err(anyhow!("created"));
         }
     }
 }
