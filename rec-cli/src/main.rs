@@ -100,7 +100,7 @@ fn status_command(args: &[String]) {
                         .iter()
                         .fold(0, |removed, x| if !x.added { removed + 1 } else { removed });
                     println!(
-                        "\t{}/{:<10} {}",
+                        "\t{}/{:<10} {:?}",
                         format!("+{}", added_lines).green(),
                         format!("-{}", removed_lines).red(),
                         file.file_name,
@@ -316,7 +316,7 @@ fn diff_command(args: &[String]) {
         return;
     };
 
-    match diff(&db, &project, file_name) {
+    match diff(&db, &project, Path::new(file_name)) {
         Ok(changes) => {
             if changes.is_empty() {
                 println!("No changes.");

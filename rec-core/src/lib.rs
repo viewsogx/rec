@@ -147,11 +147,11 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
         if file.is_dir() {
             continue;
         }
-        match diff(db, project, &file.to_string_lossy().to_string()) {
+        match diff(db, project, &file) {
             Ok(diff) => {
                 if !diff.is_empty() {
                     changed_files.push(ChangedFile {
-                        file_name: file.to_string_lossy().to_string(),
+                        file_name: file,
                         changed_lines: diff,
                     });
                 }
@@ -166,20 +166,16 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
 pub fn diff(
     db: &Connection,
     project: &Project,
-    file_name: &String,
+    file_path: &Path,
 ) -> Result<Vec<ChangedLine>, Error> {
-    let current_file = fs::read(file_name)?;
-    if current_file.contains(&0) {
-        return Ok(vec![]);
-    }
-    let current_file = String::from_utf8(current_file)?;
+    let current_file = fs::read(file_path)?;
     let project_id = project.id.as_ref().unwrap();
-    let file_name = normalize_path(Path::new(file_name))?;
+    let file_path = normalize_path(file_path)?;
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
         project_id, project_id
     );
-    match db.query_one(&query, params![file_name], File::try_from_row) {
+    match db.query_one(&query, params![file_path], File::try_from_row) {
         Ok(saved_file_struct) => {
             let file_location =
                 normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path())?;
@@ -189,15 +185,11 @@ pub fn diff(
                     let size: usize = saved_file_struct.size.parse()?;
                     let decompressed = decompress(&data, size)?;
 
-                    let saved_file = String::from_utf8_lossy(decompressed.as_slice());
-                    let current_lines: Vec<&str> = current_file.lines().collect();
-                    let saved_lines: Vec<&str> = saved_file.lines().collect();
-
-                    return Ok(changed_lines(&saved_lines, &current_lines));
+                    return Ok(diff_contents(&decompressed, &current_file));
                 }
                 Err(err) => {
                     return Err(Error::msg(format!(
-                        "Error occurred when reading saved file: {file_name}\n{err}"
+                        "Error occurred when reading saved file: {file_path}\n{err}"
                     )));
                 }
             }
@@ -205,9 +197,33 @@ pub fn diff(
 
         Err(err) => {
             return Err(Error::msg(format!(
-                "Unexpected error occurred while fetching last save: {file_name}\n{err}"
+                "Unexpected error occurred while fetching last save: {file_path}\n{err}"
             )));
         }
+    }
+}
+
+/// Compares file contents, using a single marker when either version is binary.
+fn diff_contents(saved: &[u8], current: &[u8]) -> Vec<ChangedLine> {
+    let saved_text = std::str::from_utf8(saved)
+        .ok()
+        .filter(|text| !text.contains('\0'));
+    let current_text = std::str::from_utf8(current)
+        .ok()
+        .filter(|text| !text.contains('\0'));
+
+    match (saved_text, current_text) {
+        (Some(saved_text), Some(current_text)) => {
+            let saved_lines: Vec<&str> = saved_text.lines().collect();
+            let current_lines: Vec<&str> = current_text.lines().collect();
+            changed_lines(&saved_lines, &current_lines)
+        }
+        _ if saved == current => Vec::new(),
+        _ => vec![ChangedLine {
+            line_number: 1,
+            added: true,
+            content: "Binary file changed".to_string(),
+        }],
     }
 }
 
@@ -291,8 +307,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         let decompressed = decompress(&data, size)?;
         if !fs::exists(&file.file_name)? {
             let parent = file_path.parent().unwrap();
-            let parent_string = parent.to_string_lossy().to_string();
-            fs::create_dir_all(parent_string)?;
+            fs::create_dir_all(parent)?;
         }
         fs::write(&file.file_name, decompressed)
             .map_err(|e| anyhow!("Failed to restore '{}': {}", file.file_name, e))?;
