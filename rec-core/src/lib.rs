@@ -23,6 +23,9 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
 /// large to be stored.
 pub fn save(db: &Connection, comment: &str, project: &Project) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(8);
+    if status(db, project)?.is_empty() {
+        return Err(anyhow!("Couldn't save: No files were changed"));
+    }
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
@@ -165,7 +168,11 @@ pub fn diff(
     project: &Project,
     file_name: &String,
 ) -> Result<Vec<ChangedLine>, Error> {
-    let current_file = fs::read_to_string(file_name)?;
+    let current_file = fs::read(file_name)?;
+    if current_file.contains(&0) {
+        return Ok(vec![]);
+    }
+    let current_file = String::from_utf8(current_file)?;
     let project_id = project.id.as_ref().unwrap();
     let file_name = normalize_path(Path::new(file_name))?;
     let query = format!(

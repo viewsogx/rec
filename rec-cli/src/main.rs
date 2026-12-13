@@ -236,7 +236,6 @@ fn save_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
-    println!("{}", "Saving files...".bright_green());
     let large_files = match save(&db, &args[1], &project) {
         Ok(large_files) => large_files,
         Err(error) => {
@@ -244,6 +243,8 @@ fn save_command(args: &[String]) {
             return;
         }
     };
+    println!("{}", "Project saved.".bright_green());
+
     if !large_files.is_empty() {
         println!("Couldn't save files over 2GB: ");
 
