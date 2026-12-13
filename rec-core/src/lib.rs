@@ -269,7 +269,10 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
 
         let data_dir = DATA_DIR.join("data").join(&file.hash);
         let Ok(data) = fs::read(data_dir) else {
-            return Err(anyhow!("No save found for file: {}", file.file_name));
+            return Err(anyhow!(
+                "Fatal error: No save found for file (corrupted or missing from data directory): {} ",
+                file.file_name
+            ));
         };
         let decompressed = decompress(&data, size)?;
         if !fs::exists(&file.file_name)? {
