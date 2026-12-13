@@ -243,7 +243,7 @@ fn save_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
-    let large_files = match save(&db, &args[1], &project) {
+    let large_files = match save(&db, &args[1], &project, false) {
         Ok(large_files) => large_files,
         Err(error) => {
             eprintln!("{error}");

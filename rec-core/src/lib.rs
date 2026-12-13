@@ -21,9 +21,14 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
 
 /// Saves the current working directory and returns the files that were too
 /// large to be stored.
-pub fn save(db: &Connection, comment: &str, project: &Project) -> Result<Vec<ShortFile>, Error> {
+pub fn save(
+    db: &Connection,
+    comment: &str,
+    project: &Project,
+    autosave: bool,
+) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(8);
-    if status(db, project)?.is_empty() {
+    if !autosave && status(db, project)?.is_empty() {
         return Err(anyhow!("Couldn't save: No files were changed"));
     }
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
@@ -334,6 +339,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         db,
         &format!("<< Loaded save: {} >>", save_id).to_string(),
         project,
+        true,
     )?;
     Ok(())
 }
