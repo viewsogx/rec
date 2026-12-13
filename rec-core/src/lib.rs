@@ -24,6 +24,7 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
 pub fn save(db: &Connection, comment: &str, project: &Project) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(8);
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
+
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
 ( id, timestamp, branch, comment)
@@ -39,7 +40,7 @@ VALUES ( ?, ?, ?, ?);"#,
     Ok(large_files)
 }
 
-fn all_files_in(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
+fn get_directory(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
     let mut files = Vec::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
@@ -50,7 +51,7 @@ fn all_files_in(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
         let path = PathBuf::from_str(&normalize_path(&path)?)?;
 
         if path.is_dir() {
-            files.extend(all_files_in(&path, project)?);
+            files.extend(get_directory(&path, project)?);
         }
         files.push(path);
     }
@@ -64,17 +65,16 @@ fn save_files(
     save_id: &str,
 ) -> Result<Vec<ShortFile>, Error> {
     let mut large_files = Vec::new();
-
-    for path in all_files_in(dir, project)? {
-        let file_name = path.file_name().unwrap().to_string_lossy().to_string();
-        let absolute_path = normalize_path(&path)?;
+    let mut saved_files = Vec::new();
+    for path in get_directory(dir, project)? {
         if path.is_dir() {
             continue;
         }
+        let absolute_path = normalize_path(&path)?;
         let file_size = fs::metadata(&path)?.len();
         if file_size > 2_100_000_000 {
             large_files.push(ShortFile {
-                file_name,
+                file_name: absolute_path.clone(),
                 size: file_size,
             });
             continue;
@@ -93,10 +93,12 @@ fn save_files(
         fs::create_dir_all(&data_dir)?;
         let data_dir = data_dir.join(&file_hash);
 
-        if !fs::exists(&data_dir)? {
-            let compressed_data: Vec<u8> = compress(file_content.as_slice(), compression_level)?;
-            fs::write(data_dir, compressed_data)?
+        if fs::exists(&data_dir)? {
+            continue;
         }
+
+        let compressed_data: Vec<u8> = compress(file_content.as_slice(), compression_level)?;
+        fs::write(data_dir, compressed_data)?;
 
         // INSERT NEW HASH
         let insert_query = format!(
@@ -115,9 +117,13 @@ fn save_files(
                 file_size.to_string()
             ],
         )?;
+        saved_files.push(absolute_path.to_string());
     }
-
-    Ok(large_files)
+    if saved_files.len() == 0 {
+        Err(anyhow!("No files were saved."))
+    } else {
+        Ok(large_files)
+    }
 }
 
 pub fn init() -> Result<(), Error> {
@@ -142,7 +148,7 @@ pub fn init() -> Result<(), Error> {
 /// Returns all unsaved filenames and their line counts
 pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
     let _ = db;
-    for file in all_files_in(Path::new("."), project)? {
+    for file in get_directory(Path::new("."), project)? {
         println!("{:?}", file.as_path())
     }
 
@@ -298,7 +304,7 @@ fn delete_not_saved(
     project: &Project,
     saved_paths: &Vec<String>,
 ) -> Result<(), Error> {
-    for entry in all_files_in(path, project)? {
+    for entry in get_directory(path, project)? {
         if fs::metadata(&entry)?.len() > 2_100_000_000 {
             continue;
         }
@@ -335,4 +341,25 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
         )));
     };
     Ok(saves)
+}
+
+pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
+    // SCENARIO 1: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
+    // SCENARIO 2: HASH ENTRY WITHOUT CORRESPONDING SAVE (in table) -> delete hash entry
+    let project_id = project.id.as_ref().unwrap();
+    let query = format!(
+        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT;"#,
+        project.id.as_ref().unwrap(),
+    );
+    let Ok(saves): Result<Vec<Save>, _> = db
+        .prepare(&query)?
+        .query_map([], Save::try_from_row)?
+        .collect()
+    else {
+        return Err(Error::msg(format!(
+            "Unexpected error occurred while fetching saves for project: {}",
+            project.name
+        )));
+    };
+    Ok(())
 }

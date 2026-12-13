@@ -4,7 +4,7 @@ use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{Config, Project};
 use rec_core::utils::generate_id;
-use rec_core::{DATA_DIR, diff, init, list, load, save, status};
+use rec_core::{DATA_DIR, clean, diff, init, list, load, save, status};
 use rusqlite::Connection;
 use std::{env, fs, io, path::Path, process::exit};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
@@ -240,6 +240,26 @@ fn save_command(args: &[String]) {
     }
 }
 
+fn clean_command(args: &[String]) {
+    if args.len() != 2 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} load",
+            "(0)".red(),
+            "rec".yellow()
+        );
+        return;
+    }
+
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    if let Err(error) = clean(&db, &project) {
+        eprintln!("{error}");
+        return;
+    }
+    println!("{}", "Cleanup successful".bright_green());
+}
+
 fn load_command(args: &[String]) {
     if args.len() != 2 {
         eprintln!(
@@ -390,6 +410,7 @@ fn main() {
         "ls" | "list" => list_command(&args),
         "ss" | "status" => status_command(&args),
         "d" | "diff" => diff_command(&args),
+        "gc" | "clean" => clean_command(&args),
         "h" | "help" | "--help" => print_all_commands(),
         _ => print_unknown_command(command),
     }

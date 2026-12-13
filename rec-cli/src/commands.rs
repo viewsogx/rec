@@ -71,13 +71,13 @@ pub const ALL_COMMANDS: &[Command] = &[
         description: "Checks for updates for the rec CLI",
     },
     Command {
-        name: "help",
-        short: "h",
-        description: "Prints the help screen",
-    },
-    Command {
         name: "release",
         short: "rel",
         description: "Creates and pushes a release to a specified remote",
+    },
+    Command {
+        name: "clean",
+        short: "gc",
+        description: "Runs the garbage collector and cleans up orphaned file saves.",
     },
 ];
