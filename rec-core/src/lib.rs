@@ -224,8 +224,8 @@ fn diff_contents(saved: &[u8], current: &[u8]) -> Vec<ChangedLine> {
 
     match (saved_text, current_text) {
         (Some(saved_text), Some(current_text)) => {
-            let saved_lines: Vec<&str> = saved_text.lines().collect();
-            let current_lines: Vec<&str> = current_text.lines().collect();
+            let saved_lines: Vec<&str> = saved_text.split_inclusive('\n').collect();
+            let current_lines: Vec<&str> = current_text.split_inclusive('\n').collect();
             changed_lines(&saved_lines, &current_lines)
         }
         _ if saved == current => Vec::new(),
@@ -235,6 +235,12 @@ fn diff_contents(saved: &[u8], current: &[u8]) -> Vec<ChangedLine> {
             content: "Binary file changed".to_string(),
         }],
     }
+}
+
+fn display_line(line: &str) -> &str {
+    line.strip_suffix("\r\n")
+        .or_else(|| line.strip_suffix('\n'))
+        .unwrap_or(line)
 }
 
 /// Returns the added and removed lines between the saved and current version.
@@ -262,14 +268,14 @@ fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLin
             changes.push(ChangedLine {
                 line_number: i + 1,
                 added: false,
-                content: saved_lines[i].to_string(),
+                content: display_line(saved_lines[i]).to_string(),
             });
             i += 1;
         } else {
             changes.push(ChangedLine {
                 line_number: j + 1,
                 added: true,
-                content: current_lines[j].to_string(),
+                content: display_line(current_lines[j]).to_string(),
             });
             j += 1;
         }
