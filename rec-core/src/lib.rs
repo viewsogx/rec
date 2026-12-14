@@ -3,9 +3,10 @@ pub mod utils;
 
 use anyhow::{Error, anyhow};
 use models::{ChangedLine, Config, File, Project, Save, ShortFile};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Row, params};
 use rusqlite_from_row::FromRow;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::str::FromStr;
 use std::sync::OnceLock;
 use std::{env, fs, path::Path};
@@ -48,8 +49,8 @@ VALUES ( ?, ?, ?, ?)"#,
     Ok(large_files)
 }
 
-fn get_directory(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
-    let mut files = Vec::new();
+fn get_directory(dir: &Path, project: &Project) -> Result<HashSet<PathBuf>, Error> {
+    let mut files = HashSet::new();
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -61,7 +62,7 @@ fn get_directory(dir: &Path, project: &Project) -> Result<Vec<PathBuf>, Error> {
         if path.is_dir() {
             files.extend(get_directory(&path, project)?);
         }
-        files.push(path);
+        files.insert(path);
     }
     Ok(files)
 }
@@ -163,7 +164,6 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
         return Err(anyhow!("No save found to compare to."));
     };
     let current_dir = get_directory(Path::new("."), project)?;
-    let current_set: HashSet<&PathBuf> = current_dir.iter().collect();
     let saved_set: HashSet<&str> = saved_files.iter().map(|f| f.file_name.as_str()).collect();
 
     for path in &current_dir {
@@ -176,7 +176,7 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
         }
     }
     for file in saved_files {
-        if !current_set.contains(&PathBuf::from_str(&file.file_name)?) {
+        if !current_dir.contains(&PathBuf::from_str(&file.file_name)?) {
             changed_files.push(ChangedFile {
                 file_name: file.file_name,
                 changed_lines: vec![],
@@ -417,19 +417,19 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     // SCENARIO 1: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
     // SCENARIO 2: HASH ENTRY WITHOUT CORRESPONDING SAVE (in table) -> delete hash entry
     let project_id = project.id.as_ref().unwrap();
+    let hash_files = get_directory(&DATA_DIR.join("data"), project)?;
+    let hash_files: Vec<String> = hash_files
+        .iter()
+        .map(|hash| hash.file_name().unwrap().to_string_lossy().to_string())
+        .collect();
+
+    let params = hash_files.join(", ");
+
     let query = format!(
-        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT"#,
-        project.id.as_ref().unwrap(),
+        r#"SELECT hash FROM "hashes_{}" WHERE hash IN ({})"#,
+        project_id, params
     );
-    let Ok(saves): Result<Vec<Save>, _> = db
-        .prepare(&query)?
-        .query_map([], Save::try_from_row)?
-        .collect()
-    else {
-        return Err(anyhow!(
-            "Unexpected error occurred while fetching saves for project: {}",
-            project.name
-        ));
-    };
+
+    let hashes:Vec<Row> = db.query_one(&query, [], Row::try_from)?;
     Ok(())
 }
