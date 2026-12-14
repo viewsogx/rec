@@ -69,9 +69,9 @@ pub struct ShortFile {
 
 #[derive(Debug)]
 pub struct ChangedFile {
-    pub file_name: PathBuf,
+    pub file_name: String,
     pub changed_lines: Vec<ChangedLine>,
-    pub created: bool
+    pub created: bool,
 }
 
 #[derive(Debug)]

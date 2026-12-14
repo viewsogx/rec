@@ -5,6 +5,7 @@ use anyhow::{Error, anyhow};
 use models::{ChangedLine, Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
+use std::collections::HashSet;
 use std::str::FromStr;
 use std::sync::OnceLock;
 use std::{env, fs, path::Path};
@@ -148,35 +149,55 @@ pub fn init() -> Result<(), Error> {
 /// Returns all unsaved filenames and their line counts
 pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
     let mut changed_files: Vec<ChangedFile> = Vec::new();
-    for file in get_directory(Path::new("."), project)? {
-        if file.is_dir() {
+    let project_id = project.id.as_ref().unwrap();
+    let query = format!(
+        r#"SELECT * FROM "hashes_{}" WHERE save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1)"#,
+        project_id, project_id
+    );
+
+    let Ok(saved_files): Result<Vec<File>, _> = db
+        .prepare(&query)?
+        .query_map([], File::try_from_row)?
+        .collect()
+    else {
+        return Err(anyhow!("No save found to compare to."));
+    };
+    let current_dir = get_directory(Path::new("."), project)?;
+    let current_set: HashSet<&PathBuf> = current_dir.iter().collect();
+    let saved_set: HashSet<&str> = saved_files.iter().map(|f| f.file_name.as_str()).collect();
+
+    for path in &current_dir {
+        if !path.is_dir() && !saved_set.contains(&path.to_str().unwrap()) {
+            changed_files.push(ChangedFile {
+                file_name: path.to_string_lossy().to_string(),
+                changed_lines: vec![],
+                created: true,
+            });
+        }
+    }
+    for file in saved_files {
+        if !current_set.contains(&PathBuf::from_str(&file.file_name)?) {
+            changed_files.push(ChangedFile {
+                file_name: file.file_name,
+                changed_lines: vec![],
+                created: false,
+            });
             continue;
         }
-        match diff(db, project, &file) {
+
+        match diff(db, project, Path::new(&file.file_name)) {
             Ok(diff) => {
                 if !diff.is_empty() {
                     changed_files.push(ChangedFile {
-                        file_name: file,
+                        file_name: file.file_name,
                         changed_lines: diff,
                         created: false,
                     });
                 }
             }
-            Err(cause) => {
-                if cause.to_string() == "created" {
-                    // file not saved -> display as created
-                    changed_files.push(ChangedFile {
-                        file_name: file,
-                        changed_lines: vec![],
-                        created: true,
-                    });
-                } else {
-                    return Err(cause);
-                }
-            }
+            Err(cause) => return Err(cause),
         }
     }
-
     Ok(changed_files)
 }
 
@@ -209,15 +230,15 @@ pub fn diff(
                     return Ok(diff_contents(&decompressed, &current_file));
                 }
                 Err(err) => {
-                    return Err(Error::msg(format!(
+                    return Err(anyhow!(
                         "Error occurred when reading saved file: {file_path}\n{err}"
-                    )));
+                    ));
                 }
             }
         }
 
-        Err(_) => {
-            return Err(anyhow!("created"));
+        Err(e) => {
+            return Err(anyhow!(e));
         }
     }
 }
@@ -303,13 +324,13 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         .query_map([], File::try_from_row)?
         .collect()
     else {
-        return Err(Error::msg(format!(
+        return Err(anyhow!(
             "Unexpected error occurred while loading save: {save_id}"
-        )));
+        ));
     };
 
     if files.len() == 0 {
-        return Err(Error::msg("No matching save found"));
+        return Err(anyhow!("No matching save found"));
     }
 
     let mut saved_paths: Vec<String> = Vec::new();
@@ -384,10 +405,10 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
         .query_map([], Save::try_from_row)?
         .collect()
     else {
-        return Err(Error::msg(format!(
+        return Err(anyhow!(
             "Unexpected error occurred while fetching saves for project: {}",
             project.name
-        )));
+        ));
     };
     Ok(saves)
 }
@@ -405,10 +426,10 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
         .query_map([], Save::try_from_row)?
         .collect()
     else {
-        return Err(Error::msg(format!(
+        return Err(anyhow!(
             "Unexpected error occurred while fetching saves for project: {}",
             project.name
-        )));
+        ));
     };
     Ok(())
 }
