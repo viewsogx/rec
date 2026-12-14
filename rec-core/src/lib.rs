@@ -35,7 +35,7 @@ pub fn save(
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
 ( id, timestamp, branch, comment)
-VALUES ( ?, ?, ?, ?);"#,
+VALUES ( ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
 
@@ -108,7 +108,7 @@ fn save_files(
         let insert_query = format!(
             r#"INSERT INTO "hashes_{}"
         (id, save_id, file_name, hash, size)
-        VALUES ( ?, ?, ?, ?, ?);"#,
+        VALUES ( ?, ?, ?, ?, ?)"#,
             project.id.as_ref().unwrap()
         );
         db.execute(
@@ -189,7 +189,7 @@ pub fn diff(
     let project_id = project.id.as_ref().unwrap();
     let file_path = normalize_path(file_path)?;
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1);"#,
+        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1)"#,
         project_id, project_id
     );
     match db.query_one(&query, params![file_path], File::try_from_row) {
@@ -295,7 +295,7 @@ fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLin
 
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}";"#,
+        r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}""#,
         project.id.as_ref().unwrap(),
     );
     let Ok(files): Result<Vec<File>, _> = db
@@ -376,7 +376,7 @@ fn delete_not_saved(
 
 pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>, Error> {
     let query = format!(
-        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT {limit};"#,
+        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT {limit}"#,
         project.id.as_ref().unwrap(),
     );
     let Ok(saves): Result<Vec<Save>, _> = db
@@ -397,7 +397,7 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     // SCENARIO 2: HASH ENTRY WITHOUT CORRESPONDING SAVE (in table) -> delete hash entry
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT;"#,
+        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT"#,
         project.id.as_ref().unwrap(),
     );
     let Ok(saves): Result<Vec<Save>, _> = db

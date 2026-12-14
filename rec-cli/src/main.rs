@@ -197,7 +197,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
         "#
     );
     let create_save_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL);"#
+        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL)"#
     );
 
     if let Err(err) = db
@@ -262,7 +262,7 @@ fn save_command(args: &[String]) {
 }
 
 fn clean_command(args: &[String]) {
-    if args.len() != 2 {
+    if args.len() != 1 {
         eprintln!(
             "Wrong number of arguments! {} required:\n{} load",
             "(0)".red(),
