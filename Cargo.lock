@@ -543,19 +543,12 @@ dependencies = [
 name = "rec-cli"
 version = "0.0.4"
 dependencies = [
- "anyhow",
- "blake3",
  "colored",
- "dirs",
  "hf",
- "nanoid",
  "rec-core",
  "rusqlite",
- "rusqlite-from-row",
- "serde",
  "time",
  "toml",
- "zstd",
 ]
 
 [[package]]
@@ -564,10 +557,8 @@ version = "0.0.4"
 dependencies = [
  "anyhow",
  "blake3",
- "colored",
  "dirs",
  "globset",
- "hf",
  "nanoid",
  "rusqlite",
  "rusqlite-from-row",

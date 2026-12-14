@@ -12,8 +12,6 @@ serde = { version = "1.0.229", features = ["derive"] }
 rusqlite-from-row = "0.2.5"
 nanoid = "0.5"
 anyhow = "1.0.104"
-hf = "0.6"
-colored = "3.1.1"
 zstd = "0.14.4"
 dirs = "7.0.0"
 globset = "0.4"
