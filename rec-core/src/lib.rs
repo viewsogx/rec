@@ -194,6 +194,10 @@ pub fn diff(
     );
     match db.query_one(&query, params![file_path], File::try_from_row) {
         Ok(saved_file_struct) => {
+            // if hashes match, return early
+            if saved_file_struct.hash == blake3::hash(&current_file).to_hex().to_string() {
+                return Ok(vec![]);
+            }
             let file_location =
                 normalize_path(DATA_DIR.join("data").join(saved_file_struct.hash).as_path())?;
 
