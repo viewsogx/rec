@@ -344,11 +344,14 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     let mut saved_paths: Vec<String> = Vec::new();
     for file in &files {
         saved_paths.push(file.file_name.to_string());
-        let file_path = Path::new(&file.file_name);
-        if project.ignores(file_path).is_ok_and(|ignores| ignores) {
+        let file_path = PathBuf::from(&file.file_name);
+        if fs::metadata(&file_path)?.permissions().readonly() {
             continue;
         }
 
+        if project.ignores(&file_path).is_ok_and(|ignores| ignores) {
+            continue;
+        }
         let size: usize = file.size.parse()?;
 
         let data_dir = DATA_DIR
@@ -357,17 +360,17 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
             .join(&file.hash);
         let Ok(data) = fs::read(data_dir) else {
             return Err(anyhow!(
-                "Fatal error: No save found for file (corrupted or missing from data directory): {} ",
-                file.file_name
+                "Fatal error: No save found for file (corrupted or missing from data directory): {:?} ",
+                file_path
             ));
         };
         let decompressed = decompress(&data, size)?;
-        if !fs::exists(&file.file_name)? {
+        if !fs::exists(&file_path)? {
             let parent = file_path.parent().unwrap();
             fs::create_dir_all(parent)?;
         }
-        fs::write(&file.file_name, decompressed)
-            .map_err(|e| anyhow!("Failed to restore '{}': {}", file.file_name, e))?;
+        fs::write(&file_path, decompressed)
+            .map_err(|e| anyhow!("Failed to restore '{:?}': {}", file_path, e))?;
     }
 
     delete_not_saved(Path::new("."), project, &saved_paths)?;
