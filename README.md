@@ -215,7 +215,7 @@ flowchart LR
     B --> C[BLAKE3 hash]
     C --> D{Project blob exists?}
     D -->|no| E[zstd compress]
-    E --> F[(project object store<br/>data/project-id/hash)]
+    E --> F[(project object store<br/>objects/project-id/hash)]
     D -->|yes| G[(hashes table)]
     F --> G
     B --> H[(saves table)]
@@ -230,7 +230,7 @@ A save performs these steps:
 1. **Walk** the working directory recursively, skipping names matched by `ignore`.
 2. **Hash** each file with BLAKE3, then **compress** it with zstd using a level based on file size
    (3 for small files, 7 above 4 MB, 12 above 500 MB).
-3. **Store** the compressed bytes at `data/<project-id>/<blake3-hash>`, skipping the write if a
+3. **Store** the compressed bytes at `objects/<project-id>/<blake3-hash>`, skipping the write if a
    project-local blob with that hash already exists.
 4. **Insert** one row per file into `hashes_<project-id>` and one row into `saves_<project-id>`.
 
@@ -286,7 +286,7 @@ then appends `.rec`:
 ```text
 <data-dir>/.rec/
 ├── db/data.sqlite                    SQLite database with per-project tables
-└── data/<project-id>/<blake3-hash>   project-local compressed file contents
+└── objects/<project-id>/<blake3-hash> project-local compressed file contents
 ```
 
 | Platform | Default location                                      |
@@ -296,6 +296,11 @@ then appends `.rec`:
 | Windows  | `%APPDATA%\.rec\db\data.sqlite`                       |
 
 On Windows the `.rec` directory is marked hidden.
+
+This release uses `.rec/objects` for compressed blobs. It does not automatically migrate blobs
+from older `.rec/data/<project-id>/` directories. Rename or copy that directory to
+`.rec/objects/` before using existing snapshots, and back up the database and object directories
+first.
 
 The database contains two tables per project:
 

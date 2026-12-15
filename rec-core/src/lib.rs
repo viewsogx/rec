@@ -100,7 +100,7 @@ fn save_files(
         let file_content = fs::read(&path)?;
         let file_hash = blake3::hash(&file_content).to_hex().to_string();
 
-        let data_dir = DATA_DIR.join("data").join(project.id.as_ref().unwrap());
+        let data_dir = DATA_DIR.join("objects").join(project.id.as_ref().unwrap());
         fs::create_dir_all(&data_dir)?;
         let data_dir = data_dir.join(&file_hash);
 
@@ -224,7 +224,7 @@ pub fn diff(
             }
             let file_location = normalize_path(
                 DATA_DIR
-                    .join("data")
+                    .join("objects")
                     .join(project_id)
                     .join(saved_file_struct.hash)
                     .as_path(),
@@ -352,7 +352,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         let size: usize = file.size.parse()?;
 
         let data_dir = DATA_DIR
-            .join("data")
+            .join("objects")
             .join(project.id.as_ref().unwrap())
             .join(&file.hash);
         let Ok(data) = fs::read(data_dir) else {
@@ -426,7 +426,7 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
 
 pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     let project_id = project.id.as_ref().unwrap();
-    let dir = &DATA_DIR.join("data").join(project_id);
+    let dir = &DATA_DIR.join("objects").join(project_id);
     let hash_file_names: Vec<String> = get_directory(dir, project)?
         .iter()
         .map(|hash| hash.file_name().unwrap().to_string_lossy().to_string())
