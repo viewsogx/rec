@@ -29,7 +29,11 @@ pub fn save(
     autosave: bool,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(8);
-    if !autosave && !list(db, project, 1)?.is_empty() && status(db, project)?.is_empty() {
+    clean(db, project)?;
+    if !autosave
+        && !list(db, project, 1)?.is_empty()
+        && status(db, project).is_ok_and(|s| s.is_empty())
+    {
         return Err(anyhow!("Couldn't save: No files were changed"));
     }
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
@@ -422,15 +426,14 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
 
 pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     let project_id = project.id.as_ref().unwrap();
-    let hash_file_names: Vec<String> =
-        get_directory(&DATA_DIR.join("data").join(project_id), project)?
-            .iter()
-            .map(|hash| hash.file_name().unwrap().to_string_lossy().to_string())
-            .collect();
+    let dir = &DATA_DIR.join("data").join(project_id);
+    let hash_file_names: Vec<String> = get_directory(dir, project)?
+        .iter()
+        .map(|hash| hash.file_name().unwrap().to_string_lossy().to_string())
+        .collect();
 
     // SCENARIO 1: HASH ENTRY WITHOUT CORRESPONDING SAVE (in table) -> delete hash entry
     // SCENARIO 2: HASH ENTRY WITHOUT CORRESPONDING HASH FILE -> delete hash entry
-
     let query = if hash_file_names.is_empty() {
         format!(
             r#"DELETE FROM "hashes_{}"
@@ -449,9 +452,21 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
         )
     };
 
-    db.execute(&query, rusqlite::params_from_iter(hash_file_names))?;
+    db.execute(&query, rusqlite::params_from_iter(hash_file_names.iter()))?;
 
     // SCENARIO 3: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
+    let query = format!(r#"SELECT hash FROM "hashes_{}""#, project_id);
+
+    let referenced_hashes: HashSet<String> = db
+        .prepare(&query)?
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<HashSet<String>, _>>()?;
+
+    for hash in hash_file_names {
+        if !referenced_hashes.contains(&hash) {
+            fs::remove_file(dir.join(hash))?;
+        }
+    }
 
     Ok(())
 }
