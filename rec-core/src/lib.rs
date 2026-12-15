@@ -28,7 +28,7 @@ pub fn save(
     project: &Project,
     autosave: bool,
 ) -> Result<Vec<ShortFile>, Error> {
-    let save_id = generate_id(8);
+    let save_id = generate_id(10);
     clean(db, project)?;
     if !autosave
         && !list(db, project, 1)?.is_empty()
@@ -119,7 +119,7 @@ fn save_files(
         db.execute(
             &insert_query,
             params![
-                generate_id(8),
+                generate_id(10),
                 save_id,
                 absolute_path,
                 file_hash,
@@ -142,7 +142,7 @@ pub fn init() -> Result<(), Error> {
         branch: "main".into(),
         ignore: Vec::new(),
         remote: "https://recbase.live/[username]".into(),
-        id: Some(generate_id(8)),
+        id: Some(generate_id(10)),
         matcher: OnceLock::new(),
     };
     let config = Config { config: project };

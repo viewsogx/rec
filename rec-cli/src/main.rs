@@ -153,7 +153,7 @@ fn load_project() -> Option<Project> {
             return None;
         }
     } else {
-        let proj_id = generate_id(8);
+        let proj_id = generate_id(10);
         if let Err(err) = fs::write("rec.toml", format!("{toml}\nid = \"{proj_id}\"")) {
             eprintln!("Failed to update rec.toml:\n{}", err.to_string());
             return None;
@@ -165,7 +165,7 @@ fn load_project() -> Option<Project> {
 }
 
 fn validate_id(id: &String) -> bool {
-    id.len() == 8 && id.bytes().all(|b| b.is_ascii_hexdigit())
+    id.len() == 10 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn open_db() -> Option<Connection> {
@@ -388,7 +388,7 @@ fn list_command(args: &[String]) {
                 println!(
                     "{}",
                     format!(
-                        "{:<8}  {:<24}  {:<6}  {}",
+                        "{:<10}  {:<24}  {:<6}  {}",
                         "id", "timestamp", "branch", "comment"
                     )
                     .red()
@@ -401,7 +401,7 @@ fn list_command(args: &[String]) {
                         save.comment
                     };
                     println!(
-                        "{:<8}  {:<24}  {:<6}  {}",
+                        "{:<10}  {:<24}  {:<6}  {}",
                         save.id, timestamp, save.branch, comment
                     )
                 }
