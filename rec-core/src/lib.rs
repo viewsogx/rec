@@ -26,11 +26,10 @@ pub fn save(
     db: &Connection,
     comment: &str,
     project: &Project,
-    autosave: bool,
+    generated: bool,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(10);
-    clean(db, project)?;
-    if !autosave
+    if !generated
         && !list(db, project, 1)?.is_empty()
         && status(db, project).is_ok_and(|s| s.is_empty())
     {
