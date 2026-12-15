@@ -3,12 +3,6 @@ name = "rec"
 ignore = [
     "target",
     ".git",
-    "rec.exe",
-    "LICENSE",
-    "rec-cli/wix",
-    "rec-core/Cargo.toml",
-    "*.md",
-    "Cargo*",
 ]
 remote = "https://recbase.live/viewsogx"
 branch = "main"
