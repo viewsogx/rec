@@ -345,7 +345,7 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     for file in &files {
         saved_paths.push(file.file_name.to_string());
         let file_path = Path::new(&file.file_name);
-        if project.ignores(file_path).is_ok() {
+        if project.ignores(file_path).is_ok_and(|ignores| ignores) {
             continue;
         }
 
