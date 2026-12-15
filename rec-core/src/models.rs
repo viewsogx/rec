@@ -2,10 +2,7 @@ use anyhow::Error;
 use globset::{self, Glob, GlobSet, GlobSetBuilder};
 use rusqlite_from_row::FromRow;
 use serde::{Deserialize, Serialize};
-use std::{
-    path::{Path, PathBuf},
-    sync::OnceLock,
-};
+use std::{path::Path, sync::OnceLock};
 
 use crate::utils::normalize_path;
 

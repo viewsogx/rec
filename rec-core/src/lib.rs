@@ -3,10 +3,9 @@ pub mod utils;
 
 use anyhow::{Error, anyhow};
 use models::{ChangedLine, Config, File, Project, Save, ShortFile};
-use rusqlite::{Connection, Row, params};
+use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
 use std::collections::HashSet;
-use std::ffi::OsStr;
 use std::str::FromStr;
 use std::sync::OnceLock;
 use std::{env, fs, path::Path};
@@ -152,22 +151,22 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
     let mut changed_files: Vec<ChangedFile> = Vec::new();
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" WHERE save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1)"#,
+        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1)"#,
         project_id, project_id
     );
 
-    let Ok(saved_files): Result<Vec<File>, _> = db
+    let saved_files: HashSet<String> = db
         .prepare(&query)?
-        .query_map([], File::try_from_row)?
-        .collect()
-    else {
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<HashSet<String>, rusqlite::Error>>()?;
+
+    if saved_files.is_empty() {
         return Err(anyhow!("No save found to compare to."));
-    };
+    }
     let current_dir = get_directory(Path::new("."), project)?;
-    let saved_set: HashSet<&str> = saved_files.iter().map(|f| f.file_name.as_str()).collect();
 
     for path in &current_dir {
-        if !path.is_dir() && !saved_set.contains(&path.to_str().unwrap()) {
+        if !path.is_dir() && !saved_files.contains(path.to_str().unwrap()) {
             changed_files.push(ChangedFile {
                 file_name: path.to_string_lossy().to_string(),
                 changed_lines: vec![],
@@ -175,21 +174,21 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
             });
         }
     }
-    for file in saved_files {
-        if !current_dir.contains(&PathBuf::from_str(&file.file_name)?) {
+    for file_name in saved_files {
+        if !current_dir.contains(&PathBuf::from_str(&file_name)?) {
             changed_files.push(ChangedFile {
-                file_name: file.file_name,
+                file_name: file_name,
                 changed_lines: vec![],
                 created: false,
             });
             continue;
         }
 
-        match diff(db, project, Path::new(&file.file_name)) {
+        match diff(db, project, Path::new(&file_name)) {
             Ok(diff) => {
                 if !diff.is_empty() {
                     changed_files.push(ChangedFile {
-                        file_name: file.file_name,
+                        file_name: file_name,
                         changed_lines: diff,
                         created: false,
                     });
@@ -430,6 +429,6 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
         project_id, params
     );
 
-    let hashes:Vec<Row> = db.query_one(&query, [], Row::try_from)?;
+    //   let hashes: Vec<Row> = db.query_one(&query, [], Row::try_from)?;
     Ok(())
 }
