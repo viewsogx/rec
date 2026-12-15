@@ -23,15 +23,16 @@ complete snapshots of a working directory: every file is hashed with **BLAKE3**,
 files it contains.
 
 The project is split into a reusable core library (`rec-core`) and the `rec` binary (`rec-cli`), and
-is designed around a small, predictable command set. The snapshot workflow (`init`, `save`, `list`,
-`load`) works today; `status` and `diff` are wired up but still return placeholder data, and
-branches, merging, and remote sync are on the roadmap.
+is designed around a small command set. The local snapshot workflow (`init`, `save`, `list`, `load`),
+`status`, `diff`, and project-local garbage collection (`clean`) are implemented. Branches, merging,
+and remote sync are not implemented yet.
 
 > [!NOTE]
-> **Project status: early development.** The local snapshot workflow is functional, but rec is not
-> yet a replacement for Git. Commands marked **Planned** below are listed in `rec`'s help output but
-> are not implemented yet. `status` and `diff` are **stubs**: they accept the right arguments but
-> return hard-coded sample output.
+> **Project status: early development.** Local snapshots, status comparison, line diffs, and cleanup
+> are implemented, but rec is not yet a replacement for Git. Commands shown in `rec`'s help output that
+> do not dispatch to an implementation (such as `branch`, `merge`, `login`, `push`, and `sync`) are
+> planned features. All restore and file-system operations should be used carefully: see
+> [Limitations](#limitations).
 
 ## Contents
 
@@ -60,8 +61,8 @@ Git is powerful, but its command set and staging model are large. rec explores a
   cheap and enables deduplication.
 - **Compressed at rest.** File contents are stored with zstd, so snapshots take less disk space than
   a plain copy of the project. Compression level adapts to file size.
-- **Deduplicated locally.** Identical content is stored once per machine, keyed by its BLAKE3 hash,
-  no matter how many files, saves, or projects reference it.
+- **Deduplicated within a project.** Identical content is stored once per project, keyed by BLAKE3
+  hash, no matter how many files or saves reference it.
 - **Local-first.** Saves live in a single SQLite database and object directory on your machine. No
   network connection is required for `init`, `save`, `list`, or `load`.
 - **Small and inspectable.** The core is a few hundred lines of Rust, with a deliberately narrow
@@ -119,19 +120,21 @@ Example output from `rec list 5`:
 ```text
 SAVE LOGS - my-project - showing last 5 saves
 
-id              timestamp       branch  comment
-f7fcc548        1795335250089   main    first snapshot
+id          timestamp                 branch  comment
+f7fcc548ab  2026-12-15T12:34:56Z    main    first snapshot
 ```
 
 Restore a snapshot by passing its ID to `rec load`:
 
 ```bash
-rec load f7fcc548
+rec load f7fcc548ab
 ```
 
-`rec load` first records a new save of the current state (so the restore itself is undoable), then
-overwrites the files captured in the requested save. Files created after that save are deleted;
-files excluded via the `ignore` list are left alone, and `rec.toml` is never overwritten by a load.
+`rec load` reads and decompresses the files captured by the requested save, overwrites matching
+working files, and deletes files not present in that save. Files excluded via `ignore` are left alone,
+and `rec.toml` is not written during restoration. After a successful restore, rec adds a save marked
+`<< Loaded save: <id> >>`; this marker is currently created after restoration and does not guarantee
+a faithful snapshot of the pre-load state.
 
 ## Commands
 
@@ -141,8 +144,9 @@ files excluded via the `ignore` list are left alone, and `rec.toml` is never ove
 | `rec save <message>` | `rec s`  | **Available** | Snapshot the current working directory            |
 | `rec list <limit>`   | `rec ls` | **Available** | Show the most recent saves                        |
 | `rec load <save-id>` | `rec ld` | **Available** | Restore the working directory from a save         |
-| `rec status`         | `rec ss` | Stub          | Show modified files compared with the last save   |
-| `rec diff <file>`    | `rec d`  | Stub          | Show differences between a working file and a save|
+| `rec status`         | `rec ss` | **Available** | Compare the working directory with the last save |
+| `rec diff <file>`    | `rec d`  | **Available** | Show line changes between a working file and the last save |
+| `rec clean`          | `rec gc` | **Available** | Remove orphaned database rows and project blobs |
 | `rec branch`         | `rec b`  | Planned       | List, create, or switch branches                  |
 | `rec merge`          | `rec m`  | Planned       | Merge another branch into the current one         |
 | `rec login`          | `rec lg` | Planned       | Authenticate with a RecBase remote                |
@@ -151,9 +155,9 @@ files excluded via the `ignore` list are left alone, and `rec.toml` is never ove
 
 > [!IMPORTANT]
 > There is no `log` command. History is shown with `rec list` (or `rec ls`).
-> `rec` with no arguments lists every command in the design, including planned ones. The `status`
-> and `diff` entries currently return placeholder output while their implementations are in
-> progress.
+> `rec` with no arguments lists both implemented commands and entries for planned commands.
+> `branch`, `merge`, `login`, `push`, `sync`, `update`, `release`, and `clone` are not dispatchable
+> implementations (where no alias or behavior is listed above).
 
 ### Common workflows
 
@@ -163,7 +167,20 @@ files excluded via the `ignore` list are left alone, and `rec.toml` is never ove
 rec list 10
 ```
 
-The newest saves are shown first. Comments longer than 20 characters are truncated in the table.
+The newest saves are shown first. Timestamps are formatted as RFC3339 UTC. Comments longer than
+20 characters are truncated in the table.
+
+#### Check the current working tree
+
+```bash
+rec status
+rec diff path/to/file.txt
+```
+
+`status` compares the working directory with the most recent save and reports created, deleted, and
+modified files. For text files, `diff` prints the LCS-based line changes against the last saved
+version. Binary files that differ are reported with `Binary file changed`; directory-only and
+empty-directory changes are not represented as file saves.
 
 #### Return to an earlier snapshot
 
@@ -182,14 +199,13 @@ name = "my-project"
 ignore = ["target", ".git", "node_modules", "*.md"]
 remote = "https://recbase.live/[username]"
 branch = "main"
-id = "9ccc861b"
+id = "9ccc861b11"
 ```
 
-`ignore` entries are matched against the path as substrings. A leading or trailing `*` is allowed
-and is stripped before matching, so `*.md` matches any path containing `.md` and `Cargo*` matches
-any path containing `Cargo`. Entries without a wildcard are anchored with a leading `/`, which makes
-`target` match a `target` directory at any depth. This is a subset of glob syntax, not a full glob
-implementation.
+`ignore` entries are compiled as glob patterns and also matched recursively with `**/` and `/**`
+variants. For example, `target` matches a directory or path named `target` at any depth, while
+`*.md` matches Markdown files beneath the project. `rec.toml` is always ignored by the built-in
+matcher. Invalid glob patterns produce an error from the core library.
 
 ## How it works
 
@@ -197,9 +213,9 @@ implementation.
 flowchart LR
     A[Working directory] -->|rec save| B[Walk files]
     B --> C[BLAKE3 hash]
-    C --> D{Blob exists?}
+    C --> D{Project blob exists?}
     D -->|no| E[zstd compress]
-    E --> F[(object store<br/>data/&lt;hash&gt;)]
+    E --> F[(project object store<br/>data/project-id/hash)]
     D -->|yes| G[(hashes table)]
     F --> G
     B --> H[(saves table)]
@@ -214,8 +230,8 @@ A save performs these steps:
 1. **Walk** the working directory recursively, skipping names matched by `ignore`.
 2. **Hash** each file with BLAKE3, then **compress** it with zstd using a level based on file size
    (3 for small files, 7 above 4 MB, 12 above 500 MB).
-3. **Store** the compressed bytes at `data/<blake3-hash>`, skipping the write if a blob with that
-   hash already exists.
+3. **Store** the compressed bytes at `data/<project-id>/<blake3-hash>`, skipping the write if a
+   project-local blob with that hash already exists.
 4. **Insert** one row per file into `hashes_<project-id>` and one row into `saves_<project-id>`.
 
 Files larger than 2.1 GB are skipped and reported by name and size.
@@ -223,12 +239,14 @@ Files larger than 2.1 GB are skipped and reported by name and size.
 `rec load` queries the file rows for the given save ID, reads and decompresses each blob, and writes
 the contents back to their recorded paths. It then deletes files and directories that are not part
 of the save, skipping ignored names. Empty directories are not stored in saves, so they are removed
-during loading as well. Before restoring, `rec load` creates a new save with the comment
-`<< Loaded save: <id> >>` so the previous working state is preserved in history.
+during loading as well. After restoring, `rec load` creates a new save with the comment
+`<< Loaded save: <id> >>`. Because that save is created after the files have been restored, its
+contents reflect the restored state rather than a verified snapshot of the pre-load state.
 
-Because snapshots and object lookups are namespaced per project ID, multiple projects can share one
-local database and one object store without colliding. The object store is shared globally by
-content, so identical files are stored only once even across projects.
+Snapshots and object lookups are namespaced per project ID, so multiple projects can share one local
+database and avoid table collisions. Blob storage is also organized by project ID; identical content
+is deduplicated between saves and files in the same project, but not by the current implementation
+between different projects.
 
 ## Configuration
 
@@ -240,16 +258,16 @@ name = "some-project"
 ignore = ["target", ".gitignore", ".git"]
 remote = "https://recbase.live/[username]"
 branch = "main"
-id = "9ccc861b"
+id = "9ccc861b11"
 ```
 
 | Key      | Type             | Description                                                        |
 | -------- | ---------------- | ------------------------------------------------------------------ |
 | `name`   | string           | Human-readable project name, shown by `rec list`                   |
-| `ignore` | array of strings | Path substrings excluded from snapshots (supports `*` prefix/suffix) |
+| `ignore` | array of strings | Glob patterns excluded from snapshots; `rec.toml` is always excluded |
 | `remote` | string           | Remote project URL used by the planned sync commands               |
 | `branch` | string           | Active branch name recorded with each save                         |
-| `id`     | string (optional)| Eight-character project ID used to namespace local database tables |
+| `id`     | string (optional)| Ten-character hexadecimal project ID used to namespace database tables and blobs |
 
 `rec init` generates the project name from the current directory and assigns a random project ID.
 If `id` is missing when a command runs, rec generates one and appends it to `rec.toml`. The `remote`
@@ -267,8 +285,8 @@ then appends `.rec`:
 
 ```text
 <data-dir>/.rec/
-├── db/data.sqlite      SQLite database with per-project tables
-└── data/<blake3-hash>  compressed file contents (content-addressed objects)
+├── db/data.sqlite                    SQLite database with per-project tables
+└── data/<project-id>/<blake3-hash>   project-local compressed file contents
 ```
 
 | Platform | Default location                                      |
@@ -310,8 +328,10 @@ public/logo.png       Logo used at the top of this README
 
 The next milestones move rec from a local snapshot tool toward the full RecBase workflow:
 
-- [ ] `status` — replace the stub with a real comparison against the last save
-- [ ] `diff` — render line-level differences for a working file
+- [ ] Make save and restore operations transactional and resilient
+- [ ] Support project-relative paths and safely handle copied or moved projects
+- [ ] Add symlink and junction-loop protection
+- [ ] Improve status and diff for binary and large files
 - [ ] Branches and merging — named lines of history with conflict handling
 - [ ] Remote authentication — personal access tokens for the CLI
 - [ ] Object sync — upload only missing objects, update branches on fast-forward
@@ -325,12 +345,21 @@ The next milestones move rec from a local snapshot tool toward the full RecBase 
 rec is a working prototype, not a finished version control system. Current limitations include:
 
 - **Local only.** There is no authentication, remote transport, `push`, or `sync` yet.
-- **Incomplete comparison.** `status` and `diff` are stubs that return fake data; branches and
-  merging are not implemented.
-- **Absolute paths in saves.** File rows store canonical absolute paths, so a save is tied to the
-  directory it was taken from. Moving or copying a project does not relocate its history.
-- **Approximate ignores.** `ignore` uses substring matching with optional leading/trailing `*`; it
-  does not support full glob syntax (`**`, character classes, negation).
+- **Known restore hazards.** Restore is not yet transactional: sequential writes and deletes can
+  leave a partially restored project if a file is missing, unreadable, or conflicts with a directory.
+  Read-only targets, junctions or symlinks, copied-project absolute paths, and corrupt blobs are not
+  handled safely in every case.
+- **Undo-save semantics are incomplete.** `rec load` currently creates the undo save after restore.
+  It therefore does not reliably capture the exact pre-load working state.
+- **No branch or merge implementation.** Branches are recorded as a configuration string, but branch
+  creation, switching, and merging are not implemented.
+- **Absolute paths in saves.** File rows currently store canonical absolute paths, so a save is tied
+  to the directory it was taken from. Moving or copying a project can make existing history point at
+  the original location.
+- **Ignore behavior is glob-based here.** `ignore` entries are compiled with `globset` patterns and
+  `rec.toml` is always excluded by the built-in matcher. The README previously described substring
+  matching, but the current implementation also supports some standard glob forms and always matches
+  entries recursively.
 - **Overwrite on restore.** `rec load` writes files directly and does not detect conflicting local
   changes.
 - **Destructive restore.** `rec load` deletes files and directories that are not part of the save,
@@ -338,7 +367,14 @@ rec is a working prototype, not a finished version control system. Current limit
   loading too.
 - **No encryption at rest.** The local SQLite database and object store are protected only by
   filesystem permissions.
-- **No automated test suite.** Tests and benchmarks are planned.
+- **No automated test suite.** There are currently no Rust unit or integration tests in the repository;
+  behavior is verified through manual rebuild and command tests.
+- **CLI errors do not set useful exit codes.** Many validation and runtime errors print a message but
+  leave the process at its default successful exit status.
+- **Symlinks and junctions are not safely handled.** Path canonicalization may follow loops or escape
+  the project, and junction loops can overflow the save traversal stack.
+- **No save or GC transaction.** Database rows, blobs, and garbage collection can be left inconsistent
+  by interrupted operations or concurrent processes.
 
 ## RecBase and the bigger picture
 
