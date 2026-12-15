@@ -410,6 +410,33 @@ fn list_command(args: &[String]) {
     }
 }
 
+fn branch_command(_args: &[String]) {
+    todo!("Branch");
+}
+
+fn login_command(_args: &[String]) {
+    todo!("Login");
+}
+
+fn merge_command(_args: &[String]) {
+    todo!("Merge");
+}
+
+fn release_command(_args: &[String]) {
+    todo!("Release");
+}
+
+fn update_command(_args: &[String]) {
+    todo!("Update");
+}
+
+fn sync_command(_args: &[String]) {
+    todo!("Sync");
+}
+
+fn push_command(_args: &[String]) {
+    todo!("Push");
+}
 fn main() {
     colored::control::set_override(true);
 
@@ -432,6 +459,13 @@ fn main() {
         "ss" | "status" => status_command(&args),
         "d" | "diff" => diff_command(&args),
         "gc" | "clean" => clean_command(&args),
+        "b" | "branch" => branch_command(&args),
+        "m" | "merge" => merge_command(&args),
+        "lg" | "login" => login_command(&args),
+        "p" | "push" => push_command(&args),
+        "sy" | "sync" => sync_command(&args),
+        "up" | "update" => update_command(&args),
+        "rel" | "release" => release_command(&args),
         "h" | "help" | "--help" => print_all_commands(),
         _ => print_unknown_command(command),
     }
