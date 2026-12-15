@@ -29,7 +29,7 @@ pub fn save(
     autosave: bool,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(8);
-    if !autosave && status(db, project)?.is_empty() {
+    if !autosave && !list(db, project, 1)?.is_empty() && status(db, project)?.is_empty() {
         return Err(anyhow!("Couldn't save: No files were changed"));
     }
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
@@ -413,22 +413,36 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
 }
 
 pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
-    // SCENARIO 1: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
-    // SCENARIO 2: HASH ENTRY WITHOUT CORRESPONDING SAVE (in table) -> delete hash entry
     let project_id = project.id.as_ref().unwrap();
-    let hash_files = get_directory(&DATA_DIR.join("data"), project)?;
-    let hash_files: Vec<String> = hash_files
+    let hash_file_names: Vec<String> = get_directory(&DATA_DIR.join("data"), project)?
         .iter()
         .map(|hash| hash.file_name().unwrap().to_string_lossy().to_string())
         .collect();
 
-    let params = hash_files.join(", ");
+    // SCENARIO 1: HASH ENTRY WITHOUT CORRESPONDING SAVE (in table) -> delete hash entry
+    // SCENARIO 2: HASH ENTRY WITHOUT CORRESPONDING HASH FILE -> delete hash entry
 
-    let query = format!(
-        r#"SELECT hash FROM "hashes_{}" WHERE hash IN ({})"#,
-        project_id, params
-    );
+    let query = if hash_file_names.is_empty() {
+        format!(
+            r#"DELETE FROM "hashes_{}"
+               WHERE 1=1
+               OR save_id NOT IN (SELECT id FROM "saves_{}")"#,
+            project_id, project_id
+        )
+    } else {
+        let params = vec!["?"; hash_file_names.len()].join(", ");
 
-    //   let hashes: Vec<Row> = db.query_one(&query, [], Row::try_from)?;
+        format!(
+            r#"DELETE FROM "hashes_{}"
+               WHERE hash NOT IN ({})
+               OR save_id NOT IN (SELECT id FROM "saves_{}")"#,
+            project_id, params, project_id
+        )
+    };
+
+    db.execute(&query, rusqlite::params_from_iter(hash_file_names))?;
+
+    // SCENARIO 3: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
+
     Ok(())
 }
