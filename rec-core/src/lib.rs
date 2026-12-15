@@ -29,11 +29,12 @@ pub fn save(
     generated: bool,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(10);
+    clean(db, project)?;
     if !generated
         && !list(db, project, 1)?.is_empty()
         && status(db, project).is_ok_and(|s| s.is_empty())
     {
-        return Err(anyhow!("Couldn't save: No files were changed"));
+        return Err(anyhow!("No files were changed"));
     }
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
     let insert_query = format!(
@@ -426,6 +427,7 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
 pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     let project_id = project.id.as_ref().unwrap();
     let dir = &DATA_DIR.join("objects").join(project_id);
+    fs::create_dir_all(dir)?;
     let hash_file_names: Vec<String> = get_directory(dir, project)?
         .iter()
         .map(|hash| hash.file_name().unwrap().to_string_lossy().to_string())
