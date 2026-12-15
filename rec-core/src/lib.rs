@@ -346,7 +346,10 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
         saved_paths.push(file.file_name.to_string());
         let file_path = PathBuf::from(&file.file_name);
         if fs::metadata(&file_path)?.permissions().readonly() {
-            continue;
+            return Err(anyhow!(
+                "Fatal error: Read-only file can't be restored: {:?} ",
+                file_path
+            ));
         }
 
         if project.ignores(&file_path).is_ok_and(|ignores| ignores) {
