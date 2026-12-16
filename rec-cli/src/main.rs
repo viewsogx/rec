@@ -439,7 +439,7 @@ fn push_command(_args: &[String]) {
 }
 
 fn revert_command(args: &[String]) {
-    if args.len() != 2 {
+    if args.len() != 1 {
         eprintln!(
             "Wrong number of arguments! {} required:\n{} revert",
             "(0)".red(),
