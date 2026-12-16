@@ -84,4 +84,5 @@ pub struct Save {
     pub timestamp: i64,
     pub branch: String,
     pub comment: String,
+    pub generated: bool,
 }
