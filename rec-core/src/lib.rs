@@ -162,7 +162,7 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
     let project_id = project.id.as_ref().unwrap();
 
     let query = format!(
-        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = {}"#,
+        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = "{}""#,
         project_id,
         get_last_save(db, project)?.id
     );
@@ -221,7 +221,7 @@ pub fn diff(
     let project_id = project.id.as_ref().unwrap();
     let file_path = normalize_path(file_path)?;
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = {}"#,
+        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = "{}""#,
         project_id,
         get_last_save(db, project)?.id
     );
