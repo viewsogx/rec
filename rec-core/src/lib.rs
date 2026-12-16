@@ -344,11 +344,16 @@ pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> 
 
 pub fn revert(db: &Connection, project: &Project) -> Result<String, Error> {
     let last_save = get_last_save(db, project)?;
-    load(db, &last_save.id, project)?;
+    load(db, &last_save.id, project, false)?;
     Ok(last_save.id)
 }
 
-pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {
+pub fn load(
+    db: &Connection,
+    save_id: &String,
+    project: &Project,
+    generate_save: bool,
+) -> Result<(), Error> {
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}""#,
         project.id.as_ref().unwrap(),
@@ -404,12 +409,15 @@ pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), 
     }
 
     delete_not_saved(Path::new("."), project, &saved_paths)?;
-    save(
-        db,
-        &format!("<< Loaded save: {} >>", save_id).to_string(),
-        project,
-        true,
-    )?;
+    if generate_save {
+        save(
+            db,
+            &format!("<< Loaded save: {} >>", save_id).to_string(),
+            project,
+            true,
+        )?;
+    }
+
     Ok(())
 }
 

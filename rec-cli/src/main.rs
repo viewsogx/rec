@@ -297,7 +297,7 @@ fn load_command(args: &[String]) {
         return;
     };
     if validate_id(save_id) {
-        if let Err(error) = load(&db, save_id, &project) {
+        if let Err(error) = load(&db, save_id, &project, true) {
             eprintln!("{error}");
             return;
         }
