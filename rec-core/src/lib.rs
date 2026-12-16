@@ -39,14 +39,20 @@ pub fn save(
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
-( id, timestamp, branch, comment)
-VALUES ( ?, ?, ?, ?)"#,
+( id, timestamp, branch, comment, generated)
+VALUES ( ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
 
     db.execute(
         &insert_query,
-        params![save_id, get_timestamp(), &project.branch, comment],
+        params![
+            save_id,
+            get_timestamp(),
+            &project.branch,
+            comment,
+            generated
+        ],
     )?;
 
     Ok(large_files)
@@ -154,9 +160,11 @@ pub fn init() -> Result<(), Error> {
 pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Error> {
     let mut changed_files: Vec<ChangedFile> = Vec::new();
     let project_id = project.id.as_ref().unwrap();
+
     let query = format!(
-        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1)"#,
-        project_id, project_id
+        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = {}"#,
+        project_id,
+        get_last_save(db, project)?.id
     );
 
     let saved_files: HashSet<String> = db
@@ -213,8 +221,9 @@ pub fn diff(
     let project_id = project.id.as_ref().unwrap();
     let file_path = normalize_path(file_path)?;
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = (SELECT id FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1)"#,
-        project_id, project_id
+        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = {}"#,
+        project_id,
+        get_last_save(db, project)?.id
     );
     match db.query_one(&query, params![file_path], File::try_from_row) {
         Ok(saved_file_struct) => {
@@ -322,18 +331,19 @@ fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLin
     changes
 }
 
-pub fn get_last_save(db: &Connection, project: &Project) -> Option<Save> {
+pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> {
     let query = format!(
-        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1"#,
+        r#"SELECT * FROM "saves_{}" WHERE generated = false ORDER BY timestamp DESC LIMIT 1"#,
         project.id.as_ref().unwrap()
     );
-    db.query_one(&query, [], Save::try_from_row).ok()
+    let Ok(last_save) = db.query_one(&query, [], Save::try_from_row) else {
+        return Err(anyhow!("No saves were made yet"));
+    };
+    Ok(last_save)
 }
 
 pub fn revert(db: &Connection, project: &Project) -> Result<String, Error> {
-    let Some(last_save) = get_last_save(db, project) else {
-        return Err(anyhow!("No saves were made yet"));
-    };
+    let last_save = get_last_save(db, project)?;
     load(db, &last_save.id, project)?;
     Ok(last_save.id)
 }

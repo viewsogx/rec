@@ -197,7 +197,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
         "#
     );
     let create_save_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL)"#
+        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE)"#
     );
 
     if let Err(err) = db
