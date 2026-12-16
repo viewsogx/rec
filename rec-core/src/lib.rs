@@ -31,7 +31,7 @@ pub fn save(
     let save_id = generate_id(10);
     clean(db, project)?;
     if !generated
-        && !list(db, project, 1)?.is_empty()
+        && get_last_save(db, project).is_some()
         && status(db, project).is_ok_and(|s| s.is_empty())
     {
         return Err(anyhow!("No files were changed"));
@@ -320,6 +320,22 @@ fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLin
     }
 
     changes
+}
+
+pub fn get_last_save(db: &Connection, project: &Project) -> Option<Save> {
+    let query = format!(
+        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1"#,
+        project.id.as_ref().unwrap()
+    );
+    db.query_one(&query, [], Save::try_from_row).ok()
+}
+
+pub fn revert(db: &Connection, project: &Project) -> Result<String, Error> {
+    let Some(last_save) = get_last_save(db, project) else {
+        return Err(anyhow!("No saves were made yet"));
+    };
+    load(db, &last_save.id, project)?;
+    Ok(last_save.id)
 }
 
 pub fn load(db: &Connection, save_id: &String, project: &Project) -> Result<(), Error> {

@@ -4,7 +4,7 @@ use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{Config, Project};
 use rec_core::utils::generate_id;
-use rec_core::{DATA_DIR, clean, diff, init, list, load, save, status};
+use rec_core::{DATA_DIR, clean, diff, init, list, load, revert, save, status};
 use rusqlite::Connection;
 use std::{env, fs, io, path::Path, process::exit};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
@@ -437,6 +437,30 @@ fn sync_command(_args: &[String]) {
 fn push_command(_args: &[String]) {
     todo!("Push");
 }
+
+fn revert_command(args: &[String]) {
+    if args.len() != 2 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} revert",
+            "(0)".red(),
+            "rec".yellow(),
+        );
+        return;
+    }
+
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+
+    match revert(&db, &project) {
+        Ok(save_id) => {
+            println!("Successfully restored save {}.", save_id.bright_green());
+        }
+        Err(error) => {
+            eprintln!("{error}");
+        }
+    }
+}
 fn main() {
     colored::control::set_override(true);
 
@@ -466,6 +490,7 @@ fn main() {
         "sy" | "sync" => sync_command(&args),
         "up" | "update" => update_command(&args),
         "rel" | "release" => release_command(&args),
+        "rev" | "revert" => revert_command(&args),
         "h" | "help" | "--help" => print_all_commands(),
         _ => print_unknown_command(command),
     }

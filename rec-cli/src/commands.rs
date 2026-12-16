@@ -78,6 +78,11 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command {
         name: "clean",
         short: "gc",
-        description: "Runs the garbage collector and cleans up orphaned file saves.",
+        description: "Runs the garbage collector and cleans up orphaned file saves",
+    },
+    Command {
+        name: "revert",
+        short: "rev",
+        description: "Revert changes to the last save",
     },
 ];
