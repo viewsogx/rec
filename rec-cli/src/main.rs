@@ -354,7 +354,7 @@ fn list_command(args: &[String]) {
                 );
                 for save in saves {
                     let timestamp = format_timestamp(save.timestamp);
-                    let comment: String = if save.comment.len() > 20 {
+                    let comment: String = if save.comment.len() > 30 {
                         save.comment.chars().take(30).collect::<String>() + "..."
                     } else {
                         save.comment
