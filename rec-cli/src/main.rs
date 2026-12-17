@@ -6,6 +6,7 @@ use rec_core::models::{Config, Project};
 use rec_core::utils::generate_id;
 use rec_core::{DATA_DIR, clean, diff, init, list, load, revert, save, status};
 use rusqlite::Connection;
+use std::time::Instant;
 use std::{env, fs, io, path::Path, process::exit};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
@@ -468,8 +469,13 @@ fn main() {
     colored::control::set_virtual_terminal(true).unwrap();
 
     let mut args: Vec<String> = env::args().collect();
+    let timer = if args.len() > 1 && args[args.len() - 1] == "--time" {
+        args.pop();
+        Some(Instant::now())
+    } else {
+        None
+    };
     args.remove(0);
-
     let Some(command) = args.first().map(|command| command.trim()) else {
         print_all_commands();
         exit(0)
@@ -493,5 +499,9 @@ fn main() {
         "rev" | "revert" => revert_command(&args),
         "h" | "help" | "--help" => print_all_commands(),
         _ => print_unknown_command(command),
+    }
+
+    if let Some(timer) = timer {
+        println!("Command took: {} ms", timer.elapsed().as_millis())
     }
 }
