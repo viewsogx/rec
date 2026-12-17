@@ -14,6 +14,7 @@
   <img alt="Storage: SQLite + zstd" src="https://img.shields.io/badge/storage-SQLite%20%2B%20zstd-003B57?logo=sqlite&logoColor=white">
   <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue">
   <img alt="Platforms: Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
+  <a href="https://deepwiki.com/viewsogx/rec"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
 </p>
 
 **rec** is the command-line engine behind [RecBase](#recbase-and-the-bigger-picture), an independent
