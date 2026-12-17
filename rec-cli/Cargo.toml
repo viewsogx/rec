@@ -23,7 +23,6 @@ rec-core.workspace = true
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 toml = "1.2.1"
 colored = "3.1.1"
-time = { version = "0.3.55", features = ["formatting"] }
 
 [target.'cfg(windows)'.dependencies]
 hf = "0.6"

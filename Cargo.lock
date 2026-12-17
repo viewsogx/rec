@@ -547,7 +547,6 @@ dependencies = [
  "hf",
  "rec-core",
  "rusqlite",
- "time",
  "toml",
 ]
 
@@ -563,6 +562,7 @@ dependencies = [
  "rusqlite",
  "rusqlite-from-row",
  "serde",
+ "time",
  "toml",
  "zstd",
 ]

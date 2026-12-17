@@ -5,6 +5,18 @@ use std::{
 
 use anyhow::Error;
 use nanoid::nanoid;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+pub fn format_timestamp(timestamp_ms: i64) -> String {
+    OffsetDateTime::from_unix_timestamp_nanos(timestamp_ms as i128 * 1_000_000)
+        .ok()
+        .and_then(|datetime| datetime.format(&Rfc3339).ok())
+        .unwrap_or_else(|| timestamp_ms.to_string())
+}
+
+pub fn validate_id(id: &String) -> bool {
+    id.len() == 10 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
 
 pub fn get_timestamp() -> i64 {
     SystemTime::now()
