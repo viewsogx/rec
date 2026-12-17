@@ -87,7 +87,7 @@ fn save_files(
         if path.is_dir() {
             continue;
         }
-        let absolute_path = normalize_path(&path)?;
+        let absolute_path = path.to_str().unwrap().to_string();
         let file_size = fs::metadata(&path)?.len();
         if file_size > 2_100_000_000 {
             large_files.push(ShortFile {
@@ -438,7 +438,7 @@ fn delete_not_saved(
         }
         if !saved_paths
             .iter()
-            .any(|saved| saved == &normalize_path(&entry).unwrap())
+            .any(|saved| saved == &entry.to_str().unwrap().to_string())
         {
             fs::remove_file(&entry)?;
         }

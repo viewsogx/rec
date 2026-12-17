@@ -31,5 +31,6 @@ pub fn normalize_path(path: &Path) -> Result<String, Error> {
         path
     };
 
+    // strip cwd prefix
     Ok(path)
 }
