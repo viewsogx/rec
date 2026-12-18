@@ -642,7 +642,7 @@ dependencies = [
 
 [[package]]
 name = "rec-cli"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "colored",
  "hf",
@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "rec-core"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "anyhow",
  "argon2",
