@@ -6,6 +6,7 @@ use rec_core::models::{Config, Project};
 use rec_core::utils::{generate_id, validate_id};
 use rec_core::{DATA_DIR, init};
 use rusqlite::Connection;
+use std::io::Write;
 use std::time::Instant;
 use std::{env, fs, io, process::exit};
 
@@ -16,17 +17,12 @@ use crate::commands::{
 };
 
 fn show_password_prompt(remote: Option<&str>) -> String {
-    match remote {
-        Some(remote) => {
-            print!("Type password to remote ({remote}): ");
-        }
-        None => {
-            print!("Type default password: ");
-        }
-    }
-    let mut password = String::new();
-    io::stdin().read_line(&mut password).unwrap();
-    password
+    let prompt = match remote {
+        Some(remote) => format!("Type password to remote ({remote}): "),
+        None => "Type default password: ".to_string(),
+    };
+
+    rpassword::prompt_password(prompt).unwrap()
 }
 
 fn create_project_tables(db: &Connection, project: &Project) -> bool {
