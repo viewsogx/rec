@@ -20,15 +20,39 @@ pub fn validate_id(id: &String) -> bool {
     id.len() == 10 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// Upon providing a string, it checks if it's a username or an email, validates it accordingly and returns the corresponding enum: Credential(Email | Username)
 pub fn validate_credential(input: &String) -> Result<Credential, Error> {
-    //TODO
-    if input.contains("@") {
-        return Ok(Email(input.clone()));
+    let input = input.clone();
+    let parts: Vec<&str> = input.split('@').collect();
+
+    // USERNAME
+    if parts.len() != 2 {
+        let chars: Vec<char> = input.chars().collect();
+        let valid_username = chars.len() >= 3
+            && chars.len() <= 24
+            && chars[0].is_ascii_alphanumeric()
+            && chars[chars.len() - 1].is_ascii_alphanumeric()
+            && chars
+                .iter()
+                .all(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-');
+        if !valid_username {
+            return Err(anyhow!("Invalid username."));
+        }
+        return Ok(Username(input));
     }
-    if input.contains(":") {
-        return Err(anyhow!("Invalid character in credential."));
+
+    // EMAIL
+    let (local, domain) = (parts[0], parts[1]);
+    let valid_email = !local.is_empty()
+        && !domain.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !input.chars().any(char::is_whitespace);
+    if !valid_email {
+        return Err(anyhow!("Invalid email."));
     }
-    return Ok(Username(input.clone()));
+    Ok(Email(input))
 }
 
 pub fn get_timestamp() -> i64 {

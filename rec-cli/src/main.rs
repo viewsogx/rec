@@ -6,7 +6,6 @@ use rec_core::models::{Config, Project};
 use rec_core::utils::{generate_id, validate_id};
 use rec_core::{DATA_DIR, init};
 use rusqlite::Connection;
-use std::io::Write;
 use std::time::Instant;
 use std::{env, fs, io, process::exit};
 
