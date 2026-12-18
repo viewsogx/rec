@@ -13,6 +13,7 @@ use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
+use crate::models::Credential::{self, Email, Username};
 use crate::{models::ChangedFile, utils::normalize_path};
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::data_dir()
@@ -147,7 +148,7 @@ pub fn init() -> Result<(), Error> {
         name: default_name,
         branch: "main".into(),
         ignore: Vec::new(),
-        remote: "https://recbase.live/[username]".into(),
+        remotes: vec!["recbase.live".into()],
         id: Some(generate_id(10)),
         matcher: OnceLock::new(),
     };
@@ -288,6 +289,24 @@ fn display_line(line: &str) -> &str {
     line.strip_suffix("\r\n")
         .or_else(|| line.strip_suffix('\n'))
         .unwrap_or(line)
+}
+
+pub fn login_local(
+    db: &Connection,
+    project: &Project,
+    credential: Credential,
+    password: Option<String>,
+) -> Result<Credential, Error> {
+    //TODO
+    dbg!(password);
+    match credential {
+        Email(email) => {
+            return Ok(Email(email));
+        }
+        Username(username) => {
+            return Ok(Username(username));
+        }
+    }
 }
 
 /// Returns the added and removed lines between the saved and current version.

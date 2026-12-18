@@ -3,11 +3,31 @@ mod commands;
 use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{Config, Project};
-use rec_core::utils::{format_timestamp, generate_id, validate_id};
-use rec_core::{DATA_DIR, clean, diff, init, list, load, revert, save, status};
+use rec_core::utils::{generate_id, validate_id};
+use rec_core::{DATA_DIR, init};
 use rusqlite::Connection;
 use std::time::Instant;
-use std::{env, fs, io, path::Path, process::exit};
+use std::{env, fs, io, process::exit};
+
+use crate::commands::{
+    branch_command, clean_command, diff_command, init_command, list_command, load_command,
+    login_command, merge_command, release_command, revert_command, save_command, status_command,
+    sync_command, update_command,
+};
+
+fn show_password_prompt(remote: Option<&str>) -> String {
+    match remote {
+        Some(remote) => {
+            print!("Type password to remote ({remote}): ");
+        }
+        None => {
+            print!("Type default password: ");
+        }
+    }
+    let mut password = String::new();
+    io::stdin().read_line(&mut password).unwrap();
+    password
+}
 
 fn create_project_tables(db: &Connection, project: &Project) -> bool {
     let project_id = project.id.as_ref().unwrap();
@@ -109,318 +129,6 @@ fn open_project() -> Option<(Connection, Project)> {
     Some((db, project))
 }
 
-fn init_command(args: &[String]) {
-    if args.len() > 1 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} init",
-            "(0)".red(),
-            "rec".yellow()
-        );
-        return;
-    }
-
-    if Path::new("rec.toml").exists() {
-        println!(
-            "{} {}",
-            "rec project".yellow(),
-            "already initialized".bright_blue()
-        );
-        return;
-    }
-
-    if let Err(err) = init() {
-        eprintln!("Failed to initialize project:\n{}", err.to_string());
-        return;
-    }
-    println!("{}", "Successfully initialized project.".bright_green());
-}
-fn status_command(args: &[String]) {
-    if args.len() > 1 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} status",
-            "(0)".red(),
-            "rec".yellow()
-        );
-        return;
-    }
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-
-    match status(&db, &project) {
-        Err(err) => {
-            eprintln!("Failed to query status of project.\n{err}");
-            return;
-        }
-        Ok(unsaved_files) => {
-            if unsaved_files.len() == 0 {
-                println!("{}", "0 unsaved files".cyan());
-            } else {
-                println!(
-                    "Showing project status: {}",
-                    format!("{} unsaved files", unsaved_files.len()).yellow()
-                );
-                for file in unsaved_files {
-                    if file.created && file.changed_lines.is_empty() {
-                        println!("\t{:<10}\t{:?}", "+Created".green(), file.file_name,);
-                        continue;
-                    } else if !file.created && file.changed_lines.is_empty() {
-                        println!("\t{:<10}\t{:?}", "-Deleted".red(), file.file_name,);
-                        continue;
-                    }
-                    let added_lines = file
-                        .changed_lines
-                        .iter()
-                        .fold(0, |added, x| if x.added { added + 1 } else { added });
-                    let removed_lines = file
-                        .changed_lines
-                        .iter()
-                        .fold(0, |removed, x| if !x.added { removed + 1 } else { removed });
-                    println!(
-                        "\t{}/{:<10}\t{}",
-                        format!("+{}", added_lines).green(),
-                        format!("-{}", removed_lines).red(),
-                        file.file_name,
-                    )
-                }
-            }
-        }
-    }
-}
-
-fn save_command(args: &[String]) {
-    if args.len() != 2 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} save {}",
-            "(1)".red(),
-            "rec".yellow(),
-            "<message>".cyan()
-        );
-        return;
-    }
-
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-    let large_files = match save(&db, &args[1], &project, false) {
-        Ok(large_files) => large_files,
-        Err(error) => {
-            eprintln!("{error}");
-            return;
-        }
-    };
-    println!("{}", "Project saved.".bright_green());
-
-    if !large_files.is_empty() {
-        println!("Couldn't save files over 2GB: ");
-
-        for file in large_files {
-            println!("\t{} - {} MB", file.file_name, file.size / 1_000_000)
-        }
-    }
-}
-
-fn clean_command(args: &[String]) {
-    if args.len() != 1 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} clean",
-            "(0)".red(),
-            "rec".yellow()
-        );
-        return;
-    }
-
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-    if let Err(error) = clean(&db, &project) {
-        eprintln!("{error}");
-        return;
-    }
-    println!("{}", "Cleanup successful".bright_green());
-}
-
-fn load_command(args: &[String]) {
-    if args.len() != 2 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} load {}",
-            "(1)".red(),
-            "rec".yellow(),
-            "<save_id>".cyan()
-        );
-        return;
-    }
-
-    let save_id = &args[1];
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-    if validate_id(save_id) {
-        if let Err(error) = load(&db, save_id, &project, true) {
-            eprintln!("{error}");
-            return;
-        }
-        println!("Successfully restored save {}.", save_id.bright_green());
-    } else {
-        eprintln!("Specified save id is not in correct hex format!")
-    }
-}
-
-fn diff_command(args: &[String]) {
-    if args.len() != 2 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} diff {}",
-            "(1)".red(),
-            "rec".yellow(),
-            "<file_name>".cyan()
-        );
-        return;
-    }
-
-    let file_name = &args[1];
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-
-    match diff(&db, &project, Path::new(file_name)) {
-        Ok(changes) => {
-            if changes.is_empty() {
-                println!("No changes.");
-                return;
-            }
-            for change in changes {
-                let sign = if change.added {
-                    "+".bright_green()
-                } else {
-                    "-".red()
-                };
-                let content = if change.added {
-                    change.content.bright_green()
-                } else {
-                    change.content.red()
-                };
-                println!("{sign}{}: {content}", change.line_number);
-            }
-        }
-        Err(err) => {
-            eprintln!("{}\n{err}", "Error while querying diff:".red());
-        }
-    }
-}
-
-fn list_command(args: &[String]) {
-    if args.len() != 2 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} list {}",
-            "(1)".red(),
-            "rec".yellow(),
-            "<limit>".cyan()
-        );
-        return;
-    }
-
-    let Ok(limit): Result<u32, _> = args[1].parse() else {
-        eprintln!("Limit must be a number.");
-        return;
-    };
-    if limit == 0 {
-        eprintln!("Limit must be a positive number.");
-        return;
-    }
-
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-
-    match list(&db, &project, limit) {
-        Err(err) => {
-            eprintln!("{err}")
-        }
-        Ok(saves) => {
-            if saves.len() == 0 {
-                println!("No saves found for project: {}", project.name)
-            } else {
-                println!(
-                    "\nSAVE LOGS - {} - showing last {limit} saves\n",
-                    project.name.yellow()
-                );
-                println!(
-                    "{}",
-                    format!(
-                        "{:<10}  {:<24}  {:<6}  {}",
-                        "id", "timestamp", "branch", "comment"
-                    )
-                    .red()
-                );
-                for save in saves {
-                    let timestamp = format_timestamp(save.timestamp);
-                    let comment: String = if save.comment.len() > 30 {
-                        save.comment.chars().take(30).collect::<String>() + "..."
-                    } else {
-                        save.comment
-                    };
-                    println!(
-                        "{:<10}  {:<24}  {:<6}  {}",
-                        save.id, timestamp, save.branch, comment
-                    )
-                }
-            }
-        }
-    }
-}
-
-fn branch_command(_args: &[String]) {
-    todo!("Branch");
-}
-
-fn login_command(_args: &[String]) {
-    todo!("Login");
-}
-
-fn merge_command(_args: &[String]) {
-    todo!("Merge");
-}
-
-fn release_command(_args: &[String]) {
-    todo!("Release");
-}
-
-fn update_command(_args: &[String]) {
-    todo!("Update");
-}
-
-fn sync_command(_args: &[String]) {
-    todo!("Sync");
-}
-
-fn push_command(_args: &[String]) {
-    todo!("Push");
-}
-
-fn revert_command(args: &[String]) {
-    if args.len() != 1 {
-        eprintln!(
-            "Wrong number of arguments! {} required:\n{} revert",
-            "(0)".red(),
-            "rec".yellow(),
-        );
-        return;
-    }
-
-    let Some((db, project)) = open_project() else {
-        return;
-    };
-
-    match revert(&db, &project) {
-        Ok(save_id) => {
-            println!("Successfully restored save {}.", save_id.bright_green());
-        }
-        Err(error) => {
-            eprintln!("{error}");
-        }
-    }
-}
-
 fn print_all_commands() {
     println!(
         "{}",
@@ -481,7 +189,6 @@ fn main() {
         "b" | "branch" => branch_command(&args),
         "m" | "merge" => merge_command(&args),
         "lg" | "login" => login_command(&args),
-        "p" | "push" => push_command(&args),
         "sy" | "sync" => sync_command(&args),
         "up" | "update" => update_command(&args),
         "rel" | "release" => release_command(&args),

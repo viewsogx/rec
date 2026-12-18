@@ -139,20 +139,20 @@ a faithful snapshot of the pre-load state.
 
 ## Commands
 
-| Command              | Alias    | Status        | Description                                       |
-| -------------------- | -------- | ------------- | ------------------------------------------------- |
-| `rec init`           | `rec i`  | **Available** | Create `rec.toml` and initialize the project      |
-| `rec save <message>` | `rec s`  | **Available** | Snapshot the current working directory            |
-| `rec list <limit>`   | `rec ls` | **Available** | Show the most recent saves                        |
-| `rec load <save-id>` | `rec ld` | **Available** | Restore the working directory from a save         |
-| `rec status`         | `rec ss` | **Available** | Compare the working directory with the last save |
+| Command              | Alias    | Status        | Description                                                |
+| -------------------- | -------- | ------------- | ---------------------------------------------------------- |
+| `rec init`           | `rec i`  | **Available** | Create `rec.toml` and initialize the project               |
+| `rec save <message>` | `rec s`  | **Available** | Snapshot the current working directory                     |
+| `rec list <limit>`   | `rec ls` | **Available** | Show the most recent saves                                 |
+| `rec load <save-id>` | `rec ld` | **Available** | Restore the working directory from a save                  |
+| `rec status`         | `rec ss` | **Available** | Compare the working directory with the last save           |
 | `rec diff <file>`    | `rec d`  | **Available** | Show line changes between a working file and the last save |
-| `rec clean`          | `rec gc` | **Available** | Remove orphaned database rows and project blobs |
-| `rec branch`         | `rec b`  | Planned       | List, create, or switch branches                  |
-| `rec merge`          | `rec m`  | Planned       | Merge another branch into the current one         |
-| `rec login`          | `rec lg` | Planned       | Authenticate with a RecBase remote                |
-| `rec push`           | `rec p`  | Planned       | Upload missing objects to a remote                |
-| `rec sync`           | `rec sy` | Planned       | Clone a remote project or pull its latest changes |
+| `rec clean`          | `rec gc` | **Available** | Remove orphaned database rows and project blobs            |
+| `rec branch`         | `rec b`  | Planned       | List, create, or switch branches                           |
+| `rec merge`          | `rec m`  | Planned       | Merge another branch into the current one                  |
+| `rec login`          | `rec lg` | Planned       | Authenticate with a RecBase remote                         |
+| `rec push`           | `rec p`  | Planned       | Upload missing objects to a remote                         |
+| `rec sync`           | `rec sy` | Planned       | Clone a remote project or pull its latest changes          |
 
 > [!IMPORTANT]
 > There is no `log` command. History is shown with `rec list` (or `rec ls`).
@@ -262,13 +262,13 @@ branch = "main"
 id = "9ccc861b11"
 ```
 
-| Key      | Type             | Description                                                        |
-| -------- | ---------------- | ------------------------------------------------------------------ |
-| `name`   | string           | Human-readable project name, shown by `rec list`                   |
-| `ignore` | array of strings | Glob patterns excluded from snapshots; `rec.toml` is always excluded |
-| `remote` | string           | Remote project URL used by the planned sync commands               |
-| `branch` | string           | Active branch name recorded with each save                         |
-| `id`     | string (optional)| Ten-character hexadecimal project ID used to namespace database tables and blobs |
+| Key      | Type              | Description                                                                      |
+| -------- | ----------------- | -------------------------------------------------------------------------------- |
+| `name`   | string            | Human-readable project name, shown by `rec list`                                 |
+| `ignore` | array of strings  | Glob patterns excluded from snapshots; `rec.toml` is always excluded             |
+| `remote` | string            | Remote project URL used by the planned sync commands                             |
+| `branch` | string            | Active branch name recorded with each save                                       |
+| `id`     | string (optional) | Ten-character hexadecimal project ID used to namespace database tables and blobs |
 
 `rec init` generates the project name from the current directory and assigns a random project ID.
 If `id` is missing when a command runs, rec generates one and appends it to `rec.toml`. The `remote`
@@ -290,11 +290,11 @@ then appends `.rec`:
 └── objects/<project-id>/<blake3-hash> project-local compressed file contents
 ```
 
-| Platform | Default location                                      |
-| -------- | ----------------------------------------------------- |
-| Linux    | `~/.local/share/.rec/db/data.sqlite`                  |
-| macOS    | `~/Library/Application Support/.rec/db/data.sqlite`   |
-| Windows  | `%APPDATA%\.rec\db\data.sqlite`                       |
+| Platform | Default location                                    |
+| -------- | --------------------------------------------------- |
+| Linux    | `~/.local/share/.rec/db/data.sqlite`                |
+| macOS    | `~/Library/Application Support/.rec/db/data.sqlite` |
+| Windows  | `%APPDATA%\.rec\db\data.sqlite`                     |
 
 On Windows the `.rec` directory is marked hidden.
 

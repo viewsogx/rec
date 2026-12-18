@@ -3,9 +3,11 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use anyhow::Error;
+use anyhow::{Error, anyhow};
 use nanoid::nanoid;
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+use crate::models::Credential::{self, Email, Username};
 
 pub fn format_timestamp(timestamp_ms: i64) -> String {
     OffsetDateTime::from_unix_timestamp_nanos(timestamp_ms as i128 * 1_000_000)
@@ -16,6 +18,17 @@ pub fn format_timestamp(timestamp_ms: i64) -> String {
 
 pub fn validate_id(id: &String) -> bool {
     id.len() == 10 && id.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+pub fn validate_credential(input: &String) -> Result<Credential, Error> {
+    //TODO
+    if input.contains("@") {
+        return Ok(Email(input.clone()));
+    }
+    if input.contains(":") {
+        return Err(anyhow!("Invalid character in credential."));
+    }
+    return Ok(Username(input.clone()));
 }
 
 pub fn get_timestamp() -> i64 {
@@ -43,6 +56,6 @@ pub fn normalize_path(path: &Path) -> Result<String, Error> {
         path
     };
 
-    // strip cwd prefix
+    // TODO: strip cwd prefix
     Ok(path)
 }

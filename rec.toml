@@ -1,9 +1,6 @@
 [config]
 name = "rec"
-ignore = [
-    "target",
-    ".git",
-]
-remote = "https://recbase.live/viewsogx"
+ignore = ["target", ".git"]
+remotes = ["recbase.live"]
 branch = "main"
 id = "9ccc861b11"

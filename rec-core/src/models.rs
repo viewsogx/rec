@@ -10,12 +10,17 @@ use crate::utils::normalize_path;
 pub struct Project {
     pub ignore: Vec<String>,
     pub name: String,
-    pub remote: String,
+    pub remotes: Vec<String>,
     pub branch: String,
     pub id: Option<String>,
 
     #[serde(skip)]
     pub matcher: OnceLock<GlobSet>,
+}
+
+pub enum Credential {
+    Email(String),
+    Username(String),
 }
 
 impl Project {
