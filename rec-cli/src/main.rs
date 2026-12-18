@@ -2,7 +2,7 @@ mod commands;
 
 use colored::Colorize;
 use commands::ALL_COMMANDS;
-use rec_core::models::{Config, Project};
+use rec_core::models::{Config, LocalUser, Project};
 use rec_core::utils::{generate_id, validate_id};
 use rec_core::{DATA_DIR, init};
 use rusqlite::Connection;
@@ -33,8 +33,10 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
         "#
     );
     let create_save_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE)"#
+        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE, author TEXT NOT NULL)"#
     );
+
+    // TODO: create local_auth_tokens table
 
     if let Err(err) = db
         .execute_batch(&create_hash_table)
@@ -113,15 +115,35 @@ fn open_db() -> Option<Connection> {
     }
 }
 
-fn open_project() -> Option<(Connection, Project)> {
+fn open_project() -> Option<(Connection, Project, LocalUser)> {
     let project = load_project()?;
     let db = open_db()?;
+    let user = get_user()?;
 
     if !create_project_tables(&db, &project) {
         return None;
     }
 
-    Some((db, project))
+    Some((db, project, user))
+}
+
+fn get_user() -> Option<LocalUser> {
+    if let Ok(content) = fs::read_to_string(DATA_DIR.join("USER")) {
+        let mut lines: Vec<String> = content
+            .split_whitespace()
+            .map(|line| line.to_string())
+            .collect();
+
+        let credential = lines[0].split_off(5);
+        let password_hash = lines[1].split_off(4);
+
+        return Some(LocalUser {
+            credential,
+            password_hash,
+        });
+    }
+    eprintln!("Please login locally first: rec login <username-or-email>");
+    None
 }
 
 fn print_all_commands() {

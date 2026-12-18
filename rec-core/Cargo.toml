@@ -16,3 +16,4 @@ zstd = "0.14.4"
 dirs = "7.0.0"
 globset = "0.4"
 time = { version = "0.3.55", features = ["formatting"] }
+argon2 = "0.6.0"

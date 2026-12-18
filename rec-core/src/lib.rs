@@ -2,6 +2,7 @@ pub mod models;
 pub mod utils;
 
 use anyhow::{Error, anyhow};
+use argon2::{Argon2, PasswordHasher};
 use models::{ChangedLine, Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
@@ -14,6 +15,7 @@ use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
 use crate::models::Credential::{self, Email, Username};
+use crate::models::LocalUser;
 use crate::{models::ChangedFile, utils::normalize_path};
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::data_dir()
@@ -28,6 +30,7 @@ pub fn save(
     comment: &str,
     project: &Project,
     generated: bool,
+    user: LocalUser,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(10);
     clean(db, project)?;
@@ -40,8 +43,8 @@ pub fn save(
     let large_files = save_files(db, Path::new("."), project, &save_id)?;
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
-( id, timestamp, branch, comment, generated)
-VALUES ( ?, ?, ?, ?, ?)"#,
+( id, timestamp, branch, comment, generated, author)
+VALUES ( ?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
 
@@ -52,7 +55,8 @@ VALUES ( ?, ?, ?, ?, ?)"#,
             get_timestamp(),
             &project.branch,
             comment,
-            generated
+            generated,
+            user.credential
         ],
     )?;
 
@@ -291,22 +295,19 @@ fn display_line(line: &str) -> &str {
         .unwrap_or(line)
 }
 
-pub fn login_local(
-    db: &Connection,
-    project: &Project,
-    credential: Credential,
-    password: Option<String>,
-) -> Result<Credential, Error> {
-    //TODO
-    dbg!(password);
-    match credential {
-        Email(email) => {
-            return Ok(Email(email));
-        }
-        Username(username) => {
-            return Ok(Username(username));
-        }
-    }
+pub fn login_local(credential: Credential, password: Option<String>) -> Result<Credential, Error> {
+    let cred = match &credential {
+        Email(value) | Username(value) => value,
+    };
+    let content = if let Some(password) = password {
+        let argon2 = Argon2::default();
+        let password_hash = argon2.hash_password(password.as_bytes())?.to_string();
+        format!("user:{cred}\npwd:{password_hash}")
+    } else {
+        format!("user:{cred}\npwd:-")
+    };
+    fs::write(DATA_DIR.join("USER"), content)?;
+    Ok(credential)
 }
 
 /// Returns the added and removed lines between the saved and current version.
@@ -361,9 +362,9 @@ pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> 
     Ok(last_save)
 }
 
-pub fn revert(db: &Connection, project: &Project) -> Result<String, Error> {
+pub fn revert(db: &Connection, project: &Project, user: LocalUser) -> Result<String, Error> {
     let last_save = get_last_save(db, project)?;
-    load(db, &last_save.id, project, false)?;
+    load(db, &last_save.id, project, false, user)?;
     Ok(last_save.id)
 }
 
@@ -372,6 +373,7 @@ pub fn load(
     save_id: &String,
     project: &Project,
     generate_save: bool,
+    user: LocalUser,
 ) -> Result<(), Error> {
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}""#,
@@ -434,6 +436,7 @@ pub fn load(
             &format!("<< Loaded save: {} >>", save_id).to_string(),
             project,
             true,
+            user,
         )?;
     }
 

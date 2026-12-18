@@ -40,7 +40,7 @@ pub fn status_command(args: &[String]) {
         );
         return;
     }
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, _user)) = open_project() else {
         return;
     };
 
@@ -96,10 +96,10 @@ pub fn save_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, user)) = open_project() else {
         return;
     };
-    let large_files = match save(&db, &args[1], &project, false) {
+    let large_files = match save(&db, &args[1], &project, false, user) {
         Ok(large_files) => large_files,
         Err(error) => {
             eprintln!("{error}");
@@ -127,7 +127,7 @@ pub fn clean_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, _user)) = open_project() else {
         return;
     };
     if let Err(error) = clean(&db, &project) {
@@ -148,13 +148,13 @@ pub fn load_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, user)) = open_project() else {
         return;
     };
     let save_id = &args[1];
 
     if validate_id(save_id) {
-        if let Err(error) = load(&db, save_id, &project, true) {
+        if let Err(error) = load(&db, save_id, &project, true, user) {
             eprintln!("{error}");
             return;
         }
@@ -176,7 +176,7 @@ pub fn diff_command(args: &[String]) {
     }
 
     let file_name = &args[1];
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, _user)) = open_project() else {
         return;
     };
 
@@ -226,7 +226,7 @@ pub fn list_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, _user)) = open_project() else {
         return;
     };
 
@@ -287,12 +287,8 @@ pub fn login_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
-        return;
-    };
     let input = &args[1];
 
-    // TODO: CHECK IF ALREADY LOGGED IN
     match validate_credential(input) {
         Err(err) => {
             eprintln!("Invalid username or email: {err}");
@@ -306,7 +302,7 @@ pub fn login_command(args: &[String]) {
                 None
             };
 
-            match login_local(&db, &project, credential, password) {
+            match login_local(credential, password) {
                 Err(err) => {
                     eprintln!("{err}");
                     return;
@@ -358,11 +354,11 @@ pub fn revert_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
+    let Some((db, project, user)) = open_project() else {
         return;
     };
 
-    match revert(&db, &project) {
+    match revert(&db, &project, user) {
         Ok(save_id) => {
             println!("Successfully restored save {}.", save_id.bright_green());
         }

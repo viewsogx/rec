@@ -23,6 +23,17 @@ pub enum Credential {
     Username(String),
 }
 
+pub struct LocalUser {
+    pub credential: String,
+    pub password_hash: String,
+}
+
+pub struct AuthToken {
+    pub remote: String,
+    pub bearer: String,
+    pub token: String,
+}
+
 impl Project {
     pub fn create_or_get_matcher(&self) -> Result<&GlobSet, Error> {
         if let Some(matcher) = self.matcher.get() {
