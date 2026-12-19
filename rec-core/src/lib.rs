@@ -15,7 +15,6 @@ use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
 use crate::models::Credential::{self, Email, Username};
-use crate::models::LocalUser;
 use crate::{models::ChangedFile, utils::normalize_path};
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::data_dir()
@@ -30,7 +29,7 @@ pub fn save(
     comment: &str,
     project: &Project,
     generated: bool,
-    user: LocalUser,
+    user: String,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id(10);
     clean(db, project)?;
@@ -56,7 +55,7 @@ VALUES ( ?, ?, ?, ?, ?, ?)"#,
             &project.branch,
             comment,
             generated,
-            user.credential
+            user
         ],
     )?;
 
@@ -295,8 +294,6 @@ fn display_line(line: &str) -> &str {
         .unwrap_or(line)
 }
 
-
-
 /// Returns the added and removed lines between the saved and current version.
 fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLine> {
     let mut lcs = vec![vec![0; current_lines.len() + 1]; saved_lines.len() + 1];
@@ -349,7 +346,7 @@ pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> 
     Ok(last_save)
 }
 
-pub fn revert(db: &Connection, project: &Project, user: LocalUser) -> Result<String, Error> {
+pub fn revert(db: &Connection, project: &Project, user: String) -> Result<String, Error> {
     let last_save = get_last_save(db, project)?;
     load(db, &last_save.id, project, false, user)?;
     Ok(last_save.id)
@@ -360,7 +357,7 @@ pub fn load(
     save_id: &String,
     project: &Project,
     generate_save: bool,
-    user: LocalUser,
+    user: String,
 ) -> Result<(), Error> {
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}""#,

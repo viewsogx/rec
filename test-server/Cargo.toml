@@ -7,3 +7,5 @@ repository.workspace = true
 [dependencies]
 tokio = { version = "1.54.2", features = ["full"] }
 axum = { version = "0.8.9", features = ["macros"] }
+rec-core.workspace = true
+argon2 = "0.6.0"

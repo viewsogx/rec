@@ -2,7 +2,7 @@ mod commands;
 
 use colored::Colorize;
 use commands::ALL_COMMANDS;
-use rec_core::models::{AuthToken, Config, LocalUser, Project};
+use rec_core::models::{AuthToken, Config, Project};
 use rec_core::utils::{generate_id, validate_id};
 use rec_core::{DATA_DIR, init};
 use reqwest::Error;
@@ -39,10 +39,14 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
     );
 
     // TODO: create local_auth_tokens table
+    let create_auth_table = format!(
+        r#"CREATE TABLE IF NOT EXISTS auth (remote TEXT PRIMARY KEY, credential TEXT NOT NULL, token TEXT)"#
+    );
 
     if let Err(err) = db
         .execute_batch(&create_hash_table)
         .and_then(|_| db.execute(&create_save_table, []))
+        .and_then(|_| db.execute(&create_auth_table, []))
     {
         eprintln!("Couldn't prepare local database:\n{}", err.to_string());
         return false;
@@ -117,16 +121,15 @@ fn open_db() -> Option<Connection> {
     }
 }
 
-fn open_project() -> Option<(Connection, Project, LocalUser)> {
+fn open_project() -> Option<(Connection, Project)> {
     let project = load_project()?;
     let db = open_db()?;
-    let user = get_local_user()?;
 
     if !create_project_tables(&db, &project) {
         return None;
     }
 
-    Some((db, project, user))
+    Some((db, project))
 }
 
 async fn save_tokens(
@@ -136,7 +139,7 @@ async fn save_tokens(
 ) -> Result<(), Error> {
     let mut tokens: Vec<AuthToken> = Vec::new();
     for remote in &project.remotes {
-        tokens.push(login_to_remote(remote.to_string()).await?)
+        //tokens.push(login_to_remote(remote.to_string()).await?)
     }
     // TODO: SAVE TOKENS TO SQLITE
 
@@ -164,12 +167,17 @@ async fn login_to_remote(
     Ok(auth_token)
 }
 
-fn get_local_user(db:&Connection) -> Option<LocalUser> {
-    // TODO: GET FROM SQLITE 
-    if let Ok(content) = db.query_one("SELECT * FROM ", params, f)
-    
-    eprintln!("Please login locally first: rec login <username-or-email>");
-    None
+fn get_local_user(db: &Connection) -> Option<String> {
+    // TODO: GET FROM SQLITE
+    db.query_one(
+        "SELECT credential FROM auth WHERE token IS NULL",
+        [],
+        |row| row.get::<_, String>(0),
+    )
+    .map_err(|_| {
+        eprintln!("Please login first: rec login <username-or-email>");
+    })
+    .ok()
 }
 
 fn print_all_commands() {

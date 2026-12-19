@@ -23,11 +23,6 @@ pub enum Credential {
     Username(String),
 }
 
-pub struct LocalUser {
-    pub credential: String,
-    pub password_hash: String,
-}
-
 #[derive(Deserialize)]
 pub struct AuthToken {
     pub remote: String,

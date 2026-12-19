@@ -2003,7 +2003,9 @@ dependencies = [
 name = "test-server"
 version = "0.0.6"
 dependencies = [
+ "argon2",
  "axum",
+ "rec-core",
  "tokio",
 ]
 

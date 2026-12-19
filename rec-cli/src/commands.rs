@@ -1,10 +1,10 @@
 use colored::Colorize;
 use rec_core::models::Credential::{Email, Username};
 use rec_core::utils::{format_timestamp, validate_credential, validate_id};
-use rec_core::{clean, diff, init, list, load, login_local, revert, save, status};
+use rec_core::{clean, diff, init, list, load, revert, save, status};
 use std::path::Path;
 
-use crate::{open_project, save_tokens, save_tokens_from_remotes, show_password_prompt};
+use crate::{get_local_user, open_project, save_tokens, show_password_prompt};
 
 pub fn init_command(args: &[String]) {
     if args.len() > 1 {
@@ -40,7 +40,7 @@ pub fn status_command(args: &[String]) {
         );
         return;
     }
-    let Some((db, project, _user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
         return;
     };
 
@@ -96,7 +96,10 @@ pub fn save_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project, user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    let Some(user) = get_local_user(&db) else {
         return;
     };
     let large_files = match save(&db, &args[1], &project, false, user) {
@@ -127,7 +130,7 @@ pub fn clean_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project, _user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
         return;
     };
     if let Err(error) = clean(&db, &project) {
@@ -148,7 +151,10 @@ pub fn load_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project, user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    let Some(user) = get_local_user(&db) else {
         return;
     };
     let save_id = &args[1];
@@ -176,7 +182,7 @@ pub fn diff_command(args: &[String]) {
     }
 
     let file_name = &args[1];
-    let Some((db, project, _user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
         return;
     };
 
@@ -226,7 +232,7 @@ pub fn list_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project, _user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
         return;
     };
 
@@ -295,9 +301,8 @@ pub async fn login_command(args: &[String]) {
             return;
         }
         Ok(credential) => {
-            
             if args.len() != 3 {
-                let Some((db, project, _user)) = open_project() else {
+                let Some((db, project)) = open_project() else {
                     return;
                 };
                 let mut passwords = Vec::with_capacity(project.remotes.len());
@@ -358,10 +363,12 @@ pub fn revert_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project, user)) = open_project() else {
+    let Some((db, project)) = open_project() else {
         return;
     };
-
+    let Some(user) = get_local_user(&db) else {
+        return;
+    };
     match revert(&db, &project, user) {
         Ok(save_id) => {
             println!("Successfully restored save {}.", save_id.bright_green());
