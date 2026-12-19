@@ -1,0 +1,9 @@
+[package]
+name = "test-server"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+
+[dependencies]
+tokio = { version = "1.54.2", features = ["full"] }
+axum = { version = "0.8.9", features = ["macros"] }

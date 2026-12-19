@@ -28,6 +28,7 @@ pub struct LocalUser {
     pub password_hash: String,
 }
 
+#[derive(Deserialize)]
 pub struct AuthToken {
     pub remote: String,
     pub bearer: String,

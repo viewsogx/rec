@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["rec-core", "rec-cli"]
+members = ["rec-core", "rec-cli", "test-server"]
 
 [workspace.package]
 version = "0.0.6"

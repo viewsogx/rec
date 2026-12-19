@@ -2,10 +2,12 @@ mod commands;
 
 use colored::Colorize;
 use commands::ALL_COMMANDS;
-use rec_core::models::{Config, LocalUser, Project};
+use rec_core::models::{AuthToken, Config, LocalUser, Project};
 use rec_core::utils::{generate_id, validate_id};
 use rec_core::{DATA_DIR, init};
+use reqwest::Error;
 use rusqlite::Connection;
+use std::collections::HashMap;
 use std::time::Instant;
 use std::{env, fs, io, process::exit};
 
@@ -118,7 +120,7 @@ fn open_db() -> Option<Connection> {
 fn open_project() -> Option<(Connection, Project, LocalUser)> {
     let project = load_project()?;
     let db = open_db()?;
-    let user = get_user()?;
+    let user = get_local_user()?;
 
     if !create_project_tables(&db, &project) {
         return None;
@@ -127,21 +129,45 @@ fn open_project() -> Option<(Connection, Project, LocalUser)> {
     Some((db, project, user))
 }
 
-fn get_user() -> Option<LocalUser> {
-    if let Ok(content) = fs::read_to_string(DATA_DIR.join("USER")) {
-        let mut lines: Vec<String> = content
-            .split_whitespace()
-            .map(|line| line.to_string())
-            .collect();
-
-        let credential = lines[0].split_off(5);
-        let password_hash = lines[1].split_off(4);
-
-        return Some(LocalUser {
-            credential,
-            password_hash,
-        });
+async fn save_tokens(
+    db: &Connection,
+    project: &Project,
+    passwords: Vec<String>,
+) -> Result<(), Error> {
+    let mut tokens: Vec<AuthToken> = Vec::new();
+    for remote in &project.remotes {
+        tokens.push(login_to_remote(remote.to_string()).await?)
     }
+    // TODO: SAVE TOKENS TO SQLITE
+
+    Ok(())
+}
+
+async fn login_to_remote(
+    remote: String,
+    credential: String,
+    password_hash: String,
+) -> Result<AuthToken, Error> {
+    let mut map = HashMap::new();
+    map.insert("credential", &credential);
+    map.insert("password_hash", &password_hash);
+
+    // TODO: replace localhost with remote when real backend is ready
+    let client = reqwest::Client::new();
+    let res = client
+        .post(format!("http://localhost:3000/login"))
+        .json(&map)
+        .send()
+        .await?;
+
+    let auth_token: AuthToken = res.json().await?;
+    Ok(auth_token)
+}
+
+fn get_local_user(db:&Connection) -> Option<LocalUser> {
+    // TODO: GET FROM SQLITE 
+    if let Ok(content) = db.query_one("SELECT * FROM ", params, f)
+    
     eprintln!("Please login locally first: rec login <username-or-email>");
     None
 }
@@ -176,7 +202,8 @@ fn print_unknown_command(command: &str) {
     }
 }
 
-fn main() {
+#[tokio::main]
+async fn main() {
     colored::control::set_override(true);
 
     #[cfg(windows)]
@@ -205,7 +232,7 @@ fn main() {
         "gc" | "clean" => clean_command(&args),
         "b" | "branch" => branch_command(&args),
         "m" | "merge" => merge_command(&args),
-        "lg" | "login" => login_command(&args),
+        "lg" | "login" => login_command(&args).await,
         "sy" | "sync" => sync_command(&args),
         "up" | "update" => update_command(&args),
         "rel" | "release" => release_command(&args),

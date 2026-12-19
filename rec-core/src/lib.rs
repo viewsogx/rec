@@ -295,20 +295,7 @@ fn display_line(line: &str) -> &str {
         .unwrap_or(line)
 }
 
-pub fn login_local(credential: Credential, password: Option<String>) -> Result<Credential, Error> {
-    let cred = match &credential {
-        Email(value) | Username(value) => value,
-    };
-    let content = if let Some(password) = password {
-        let argon2 = Argon2::default();
-        let password_hash = argon2.hash_password(password.as_bytes())?.to_string();
-        format!("user:{cred}\npwd:{password_hash}")
-    } else {
-        format!("user:{cred}\npwd:-")
-    };
-    fs::write(DATA_DIR.join("USER"), content)?;
-    Ok(credential)
-}
+
 
 /// Returns the added and removed lines between the saved and current version.
 fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLine> {

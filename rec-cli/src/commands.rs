@@ -4,7 +4,7 @@ use rec_core::utils::{format_timestamp, validate_credential, validate_id};
 use rec_core::{clean, diff, init, list, load, login_local, revert, save, status};
 use std::path::Path;
 
-use crate::{open_project, show_password_prompt};
+use crate::{open_project, save_tokens, save_tokens_from_remotes, show_password_prompt};
 
 pub fn init_command(args: &[String]) {
     if args.len() > 1 {
@@ -271,56 +271,60 @@ pub fn branch_command(_args: &[String]) {
     todo!("Branch");
 }
 
-pub fn login_command(args: &[String]) {
+pub async fn login_command(args: &[String]) {
     if args.len() < 2
         || args.len() > 3
-        || args[1] == "--pwd"
-        || (args.len() > 2 && args[2] != "--pwd")
+        || args[1] == "--local"
+        || (args.len() > 2 && args[2] != "--local")
     {
         eprintln!(
             "Wrong number of arguments! {} required:\n{} login {} {}",
             "(1-2)".red(),
             "rec".yellow(),
             "<username-or-email>".cyan(),
-            "--pwd".on_bright_green()
+            "--local".on_bright_green()
         );
         return;
     }
 
-    let input = &args[1];
+    let cred = &args[1];
 
-    match validate_credential(input) {
+    match validate_credential(cred) {
         Err(err) => {
-            eprintln!("Invalid username or email: {err}");
+            eprintln!("{err}");
             return;
         }
         Ok(credential) => {
-            // SAVE DEFAULT PASSWORD
-            let password = if args.len() == 3 {
-                Some(show_password_prompt(None))
-            } else {
-                None
-            };
-
-            match login_local(credential, password) {
-                Err(err) => {
+            
+            if args.len() != 3 {
+                let Some((db, project, _user)) = open_project() else {
+                    return;
+                };
+                let mut passwords = Vec::with_capacity(project.remotes.len());
+                for remote in &project.remotes {
+                    passwords.push(show_password_prompt(Some(&remote)))
+                }
+                if let Err(err) = save_tokens(&db, &project, passwords).await {
                     eprintln!("{err}");
                     return;
                 }
-                Ok(logged_in_with) => match logged_in_with {
-                    Email(email) => {
-                        println!(
-                            "Successfully logged in with email: {}",
-                            email.bright_green()
-                        );
-                    }
-                    Username(username) => {
-                        println!(
-                            "Successfully logged in with username: {}",
-                            username.bright_green()
-                        );
-                    }
-                },
+            // LOCAL ONLY
+            } else {
+                // TODO: SAVE TO SQLITE (remote:NULL, bearer:credential, token:NULL)
+            }
+            match credential {
+                Email(email) => {
+                    println!(
+                        "Successfully logged in with email: {}",
+                        email.bright_green()
+                    );
+                }
+                Username(username) => {
+                    println!(
+                        "Successfully logged in with username: {}",
+                        username.bright_green()
+                    );
+                }
             }
         }
     }
@@ -418,7 +422,7 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command {
         name: "login",
         short: "lg",
-        description: "Authenticates the user with the remote repository service (username OR email). Use --pwd flag to specify default password to try logging in with",
+        description: "Authenticates the user with the remote repository service (username OR email). Use --local flag to only set local credential",
     },
     Command {
         name: "sync",
