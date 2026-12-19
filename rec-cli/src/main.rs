@@ -1,5 +1,6 @@
 mod commands;
 
+use argon2::{Argon2, PasswordHasher};
 use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{AuthToken, Config, Project};
@@ -17,13 +18,12 @@ use crate::commands::{
     sync_command, update_command,
 };
 
-fn show_password_prompt(remote: Option<&str>) -> String {
-    let prompt = match remote {
-        Some(remote) => format!("Type password to remote ({remote}): "),
-        None => "Type default password: ".to_string(),
-    };
-
-    rpassword::prompt_password(prompt).unwrap()
+fn password_prompt(remote: &str) -> String {
+    let prompt = format!("Type password for remote ({remote}): ");
+    Argon2::default()
+        .hash_password(rpassword::prompt_password(prompt).unwrap().as_bytes())
+        .unwrap()
+        .to_string()
 }
 
 fn create_project_tables(db: &Connection, project: &Project) -> bool {
@@ -40,7 +40,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
 
     // TODO: create local_auth_tokens table
     let create_auth_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS auth (remote TEXT PRIMARY KEY, credential TEXT NOT NULL, token TEXT)"#
+        r#"CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY AUTO INCREMENT, remote TEXT, credential TEXT NOT NULL, token TEXT)"#
     );
 
     if let Err(err) = db
@@ -170,7 +170,7 @@ async fn login_to_remote(
 fn get_local_user(db: &Connection) -> Option<String> {
     // TODO: GET FROM SQLITE
     db.query_one(
-        "SELECT credential FROM auth WHERE token IS NULL",
+        "SELECT credential FROM auth WHERE token IS NULL AND remote IS NULL",
         [],
         |row| row.get::<_, String>(0),
     )

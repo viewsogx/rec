@@ -2,9 +2,10 @@ use colored::Colorize;
 use rec_core::models::Credential::{Email, Username};
 use rec_core::utils::{format_timestamp, validate_credential, validate_id};
 use rec_core::{clean, diff, init, list, load, revert, save, status};
+use std::collections::HashMap;
 use std::path::Path;
 
-use crate::{get_local_user, open_project, save_tokens, show_password_prompt};
+use crate::{get_local_user, open_project, password_prompt, save_tokens};
 
 pub fn init_command(args: &[String]) {
     if args.len() > 1 {
@@ -305,14 +306,11 @@ pub async fn login_command(args: &[String]) {
                 let Some((db, project)) = open_project() else {
                     return;
                 };
-                let mut passwords = Vec::with_capacity(project.remotes.len());
+                let mut password_hashes = HashMap::with_capacity(project.remotes.len());
                 for remote in &project.remotes {
-                    passwords.push(show_password_prompt(Some(&remote)))
+                    password_hashes.insert(remote, password_prompt(&remote));
                 }
-                if let Err(err) = save_tokens(&db, &project, passwords).await {
-                    eprintln!("{err}");
-                    return;
-                }
+
             // LOCAL ONLY
             } else {
                 // TODO: SAVE TO SQLITE (remote:NULL, bearer:credential, token:NULL)

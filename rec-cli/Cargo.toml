@@ -26,6 +26,7 @@ colored = "3.1.1"
 rpassword = "7.5.5"
 tokio = { version = "1.54.2", features = ["full"] }
 reqwest = { version = "0.13.5", features = ["json"] }
+argon2 = "0.6.0"
 
 [target.'cfg(windows)'.dependencies]
 hf = "0.6"
