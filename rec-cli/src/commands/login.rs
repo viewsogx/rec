@@ -7,17 +7,12 @@ use crate::auth::password_prompt;
 use crate::project::open_project;
 
 pub async fn login_command(args: &[String]) {
-    if args.len() < 2
-        || args.len() > 3
-        || args[1] == "--local"
-        || (args.len() > 2 && args[2] != "--local")
-    {
+    if args.len() != 2 {
         eprintln!(
-            "Wrong number of arguments! {} required:\n{} login {} {}",
+            "Wrong number of arguments! {} required:\n{} login {}",
             "(1-2)".red(),
             "rec".yellow(),
             "<username-or-email>".cyan(),
-            "--local".on_bright_green()
         );
         return;
     }
@@ -30,10 +25,10 @@ pub async fn login_command(args: &[String]) {
             return;
         }
         Ok(credential) => {
-            if args.len() != 3 {
-                let Some((db, project)) = open_project() else {
-                    return;
-                };
+            let Some((db, project)) = open_project() else {
+                return;
+            };
+            if !project.remotes.is_empty() {
                 let mut password_hashes = HashMap::with_capacity(project.remotes.len());
                 for remote in &project.remotes {
                     match password_prompt(&remote) {

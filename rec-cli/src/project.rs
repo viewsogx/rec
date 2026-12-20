@@ -17,7 +17,6 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
         r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE, author TEXT NOT NULL)"#
     );
 
-    // TODO: create local_auth_tokens table
     let create_auth_table = format!(
         r#"CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY AUTOINCREMENT, remote TEXT, credential TEXT NOT NULL, token TEXT)"#
     );

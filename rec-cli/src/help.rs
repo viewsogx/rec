@@ -80,7 +80,7 @@ pub const ALL_COMMANDS: &[Command] = &[
     Command {
         name: "login",
         short: "lg",
-        description: "Authenticates the user with the remote repository service (username OR email). Use --local flag to only set local credential",
+        description: "Authenticates the user with the remote repository service (username OR email)",
     },
     Command {
         name: "sync",
