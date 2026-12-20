@@ -18,7 +18,7 @@ pub fn save_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
-    let Ok(user) = get_local_user(&db) else {
+    let Ok(user) = get_local_user() else {
         eprintln!("Please login first: rec login <username-or-email>");
         return;
     };

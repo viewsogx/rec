@@ -2,7 +2,6 @@ pub mod models;
 pub mod utils;
 
 use anyhow::{Error, anyhow};
-use argon2::{Argon2, PasswordHasher};
 use models::{ChangedLine, Config, File, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
@@ -22,7 +21,7 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
         .join(".rec")
 });
 
-pub fn set_local_user(db: &Connection, credential: &Credential) -> Result<(), Error> {
+pub fn set_local_user(credential: &Credential) -> Result<(), Error> {
     let credential = match credential {
         Email(c) | Username(c) => c,
     };

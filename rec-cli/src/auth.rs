@@ -2,7 +2,6 @@ use anyhow::{Error, anyhow};
 use argon2::{Argon2, PasswordHasher};
 use rec_core::{DATA_DIR, models::AuthToken, utils::validate_password};
 use reqwest::StatusCode;
-use rusqlite::Connection;
 use std::{collections::HashMap, fs};
 
 pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
@@ -62,6 +61,6 @@ pub async fn is_authorized(remote: String, credential: String, token: String) ->
     Err(anyhow!("Bad auth token for {remote} as {credential}"))
 }
 
-pub fn get_local_user(db: &Connection) -> Result<String, Error> {
+pub fn get_local_user() -> Result<String, Error> {
     Ok(fs::read_to_string(DATA_DIR.join("USER"))?)
 }

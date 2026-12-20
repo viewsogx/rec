@@ -1,13 +1,7 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use argon2::{Argon2, PasswordVerifier};
-use axum::{
-    Json, Router,
-    extract::Query,
-    http::StatusCode,
-    response::{IntoResponse, Response},
-    routing::post,
-};
+use axum::{Json, Router, extract::Query, http::StatusCode, routing::post};
 use rec_core::utils::generate_id;
 
 static ID: LazyLock<String> = LazyLock::new(|| generate_id(32));

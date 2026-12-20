@@ -2,7 +2,7 @@ use colored::Colorize;
 use rec_core::models::Credential::{Email, Username};
 use rec_core::set_local_user;
 use rec_core::utils::validate_credential;
-use rusqlite::params;
+
 use std::collections::HashMap;
 
 use crate::auth::password_prompt;
@@ -27,7 +27,7 @@ pub async fn login_command(args: &[String]) {
             return;
         }
         Ok(credential) => {
-            let Some((db, project)) = open_project() else {
+            let Some((_db, project)) = open_project() else {
                 return;
             };
             if !project.remotes.is_empty() {
@@ -46,7 +46,7 @@ pub async fn login_command(args: &[String]) {
 
             // LOCAL ONLY
             } else {
-                if let Err(err) = set_local_user(&db, &credential) {
+                if let Err(err) = set_local_user(&credential) {
                     eprintln!("{err}");
                     return;
                 };
