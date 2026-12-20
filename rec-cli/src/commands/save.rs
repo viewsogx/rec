@@ -18,7 +18,8 @@ pub fn save_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
-    let Some(user) = get_local_user(&db) else {
+    let Ok(user) = get_local_user(&db) else {
+        eprintln!("Please login first: rec login <username-or-email>");
         return;
     };
     let large_files = match save(&db, &args[1], &project, false, user) {

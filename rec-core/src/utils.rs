@@ -20,6 +20,13 @@ pub fn validate_id(id: &String) -> bool {
     id.len() == 10 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+pub fn validate_password(password: &String) -> bool {
+    if password.chars().any(|c| c.is_whitespace() || !c.is_ascii()) || password.len() > 32 {
+        return false;
+    }
+    true
+}
+
 /// Upon providing a string, it checks if it's a username or an email, validates it accordingly and returns the corresponding enum: Credential(Email | Username)
 pub fn validate_credential(input: &String) -> Result<Credential, Error> {
     let input = input.clone();
