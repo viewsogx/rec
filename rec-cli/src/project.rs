@@ -19,7 +19,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
 
     // TODO: create local_auth_tokens table
     let create_auth_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY AUTO INCREMENT, remote TEXT, credential TEXT NOT NULL, token TEXT)"#
+        r#"CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY AUTOINCREMENT, remote TEXT, credential TEXT NOT NULL, token TEXT)"#
     );
 
     if let Err(err) = db

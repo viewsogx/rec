@@ -36,7 +36,15 @@ pub async fn login_command(args: &[String]) {
                 };
                 let mut password_hashes = HashMap::with_capacity(project.remotes.len());
                 for remote in &project.remotes {
-                    password_hashes.insert(remote, password_prompt(&remote));
+                    match password_prompt(&remote) {
+                        Err(err) => {
+                            eprintln!("{err}");
+                            return;
+                        }
+                        Ok(password_hash) => {
+                            password_hashes.insert(remote, password_hash);
+                        }
+                    }
                 }
 
             // LOCAL ONLY
