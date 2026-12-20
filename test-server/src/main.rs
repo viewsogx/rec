@@ -20,10 +20,7 @@ async fn main() {
 }
 
 #[axum::debug_handler]
-async fn login_handler(
-    Query(params): Query<HashMap<String, String>>,
-) -> (StatusCode, Json<String>) {
-    dbg!(&params);
+async fn login_handler(Json(params): Json<HashMap<String, String>>) -> (StatusCode, Json<String>) {
     let credential = params["credential"].clone();
     let password_hash = params["password_hash"].clone();
     let hasher = Argon2::default();
@@ -40,7 +37,7 @@ async fn login_handler(
     )
 }
 #[axum::debug_handler]
-async fn auth_handler(Query(params): Query<HashMap<String, String>>) -> StatusCode {
+async fn auth_handler(Json(params): Json<HashMap<String, String>>) -> StatusCode {
     let credential = params["credential"].clone();
     let token = params["token"].clone();
     if credential == "viewsogx" && token == ID.to_string() {

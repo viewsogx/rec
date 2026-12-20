@@ -42,14 +42,17 @@ pub async fn get_remote_auth_token(
         .json(&map)
         .send()
         .await?;
+    let status = res.status();
+    if status.is_success() {
+        let token: String = res.json().await?;
 
-    let token: String = res.json().await?;
-
-    Ok(AuthToken {
-        remote,
-        credential,
-        token,
-    })
+        return Ok(AuthToken {
+            remote,
+            credential,
+            token,
+        });
+    }
+    Err(anyhow!("Failed to fetch auth token"))
 }
 
 pub fn save_auth_token(db: &Connection, auth_token: AuthToken) -> Result<(), Error> {
