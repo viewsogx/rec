@@ -1404,6 +1404,7 @@ dependencies = [
 name = "rec-cli"
 version = "0.0.6"
 dependencies = [
+ "anyhow",
  "argon2",
  "colored",
  "hf",

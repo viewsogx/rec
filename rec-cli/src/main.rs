@@ -1,12 +1,12 @@
 mod commands;
 
+use anyhow::{Error, anyhow};
 use argon2::{Argon2, PasswordHasher};
 use colored::Colorize;
 use commands::ALL_COMMANDS;
 use rec_core::models::{AuthToken, Config, Project};
 use rec_core::utils::{generate_id, validate_id};
 use rec_core::{DATA_DIR, init};
-use reqwest::Error;
 use rusqlite::Connection;
 use std::collections::HashMap;
 use std::time::Instant;
@@ -18,12 +18,22 @@ use crate::commands::{
     sync_command, update_command,
 };
 
-fn password_prompt(remote: &str) -> String {
-    let prompt = format!("Type password for remote ({remote}): ");
-    Argon2::default()
-        .hash_password(rpassword::prompt_password(prompt).unwrap().as_bytes())
-        .unwrap()
-        .to_string()
+fn password_prompt(remote_name: &str) -> Result<String, Error> {
+    let prompt = format!("Type password for remote ({remote_name}): ");
+    let password = rpassword::prompt_password(prompt)?;
+    if !validate_password(&password) {
+        return Err(anyhow!("Invalid password!"));
+    }
+    Ok(Argon2::default()
+        .hash_password(password.as_bytes())?
+        .to_string())
+}
+
+fn validate_password(password: &String) -> bool {
+    if password.chars().any(|c| c.is_whitespace()) || password.len() < 32 {
+        return false;
+    }
+    true
 }
 
 fn create_project_tables(db: &Connection, project: &Project) -> bool {
