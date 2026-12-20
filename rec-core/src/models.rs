@@ -26,7 +26,7 @@ pub enum Credential {
 #[derive(Deserialize)]
 pub struct AuthToken {
     pub remote: String,
-    pub bearer: String,
+    pub credential: String,
     pub token: String,
 }
 
@@ -97,4 +97,5 @@ pub struct Save {
     pub branch: String,
     pub comment: String,
     pub generated: bool,
+    pub author: String,
 }

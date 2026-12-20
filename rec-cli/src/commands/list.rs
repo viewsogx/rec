@@ -43,24 +43,32 @@ pub fn list_command(args: &[String]) {
                 println!(
                     "{}",
                     format!(
-                        "{:<10}  {:<24}  {:<6}  {}",
-                        "id", "timestamp", "branch", "comment"
+                        "{:<10}  {:<24}  {:<6}  {:<13}  {}",
+                        "id", "timestamp", "branch", "author", "comment"
                     )
                     .red()
                 );
                 for save in saves {
                     let timestamp = format_timestamp(save.timestamp);
-                    let comment: String = if save.comment.len() > 30 {
-                        save.comment.chars().take(30).collect::<String>() + "..."
-                    } else {
-                        save.comment
-                    };
                     println!(
-                        "{:<10}  {:<24}  {:<6}  {}",
-                        save.id, timestamp, save.branch, comment
+                        "{:<10}  {:<24}  {:<6}  {:<13}  {}",
+                        save.id,
+                        timestamp,
+                        save.branch,
+                        truncate_string(save.author, 10),
+                        truncate_string(save.comment, 30)
                     )
                 }
             }
         }
+    }
+}
+
+fn truncate_string(text: String, max: usize) -> String {
+    let chars = text.chars();
+    if chars.clone().count() > max {
+        return [&chars.take(max).collect::<String>(), "..."].concat();
+    } else {
+        return text;
     }
 }

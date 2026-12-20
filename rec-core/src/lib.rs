@@ -22,6 +22,14 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
         .join(".rec")
 });
 
+pub fn set_local_user(db: &Connection, credential: &Credential) -> Result<(), Error> {
+    let credential = match credential {
+        Email(c) | Username(c) => c,
+    };
+    fs::write(DATA_DIR.join("USER"), credential)?;
+    Ok(())
+}
+
 /// Saves the current working directory and returns the files that were too
 /// large to be stored.
 pub fn save(

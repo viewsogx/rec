@@ -18,7 +18,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
     );
 
     let create_auth_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY AUTOINCREMENT, remote TEXT, credential TEXT NOT NULL, token TEXT)"#
+        r#"CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY AUTOINCREMENT, remote TEXT NOT NULL, credential TEXT NOT NULL, token TEXT NOT NULL)"#
     );
 
     if let Err(err) = db

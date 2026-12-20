@@ -1,6 +1,8 @@
 use colored::Colorize;
 use rec_core::models::Credential::{Email, Username};
+use rec_core::set_local_user;
 use rec_core::utils::validate_credential;
+use rusqlite::params;
 use std::collections::HashMap;
 
 use crate::auth::password_prompt;
@@ -44,7 +46,10 @@ pub async fn login_command(args: &[String]) {
 
             // LOCAL ONLY
             } else {
-                // TODO: SAVE TO SQLITE (remote:NULL, bearer:credential, token:NULL)
+                if let Err(err) = set_local_user(&db, &credential) {
+                    eprintln!("{err}");
+                    return;
+                };
             }
             match credential {
                 Email(email) => {
