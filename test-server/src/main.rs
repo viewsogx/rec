@@ -23,6 +23,7 @@ async fn main() {
 async fn login_handler(
     Query(params): Query<HashMap<String, String>>,
 ) -> (StatusCode, Json<String>) {
+    dbg!(&params);
     let credential = params["credential"].clone();
     let password_hash = params["password_hash"].clone();
     let hasher = Argon2::default();

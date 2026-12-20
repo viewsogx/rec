@@ -3,9 +3,7 @@ use rec_core::models::Credential::{Email, Username};
 use rec_core::set_local_user;
 use rec_core::utils::validate_credential;
 
-use std::collections::HashMap;
-
-use crate::auth::password_prompt;
+use crate::auth::{check_local_token, get_remote_auth_token, password_prompt, save_auth_token};
 use crate::project::open_project;
 
 pub async fn login_command(args: &[String]) {
@@ -27,19 +25,35 @@ pub async fn login_command(args: &[String]) {
             return;
         }
         Ok(credential) => {
-            let Some((_db, project)) = open_project() else {
+            let Some((db, project)) = open_project() else {
                 return;
             };
             if !project.remotes.is_empty() {
-                let mut password_hashes = HashMap::with_capacity(project.remotes.len());
                 for remote in &project.remotes {
-                    match password_prompt(&remote) {
-                        Err(err) => {
-                            eprintln!("{err}");
-                            return;
-                        }
-                        Ok(password_hash) => {
-                            password_hashes.insert(remote, password_hash);
+                    if check_local_token(&db, &remote, &credential).await.is_err() {
+                        match password_prompt(&remote) {
+                            Err(err) => {
+                                eprintln!("{err}");
+                                return;
+                            }
+                            Ok(password_hash) => {
+                                let Ok(auth_token) = get_remote_auth_token(
+                                    remote.to_string(),
+                                    &credential,
+                                    password_hash,
+                                )
+                                .await
+                                else {
+                                    eprintln!("Failed to login to remote: {remote}");
+                                    return;
+                                };
+                                if let Err(err) = save_auth_token(&db, auth_token) {
+                                    eprintln!(
+                                        "Failed to save auth token for remote: {remote} ({err})"
+                                    );
+                                    return;
+                                }
+                            }
                         }
                     }
                 }
