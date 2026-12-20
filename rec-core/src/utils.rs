@@ -77,7 +77,7 @@ pub fn generate_id(len: u8) -> String {
 }
 
 pub fn normalize_path(path: &Path) -> Result<String, Error> {
-    let path = path.canonicalize()?.to_string_lossy().replace('\\', "/");
+    let path = path.to_string_lossy().replace('\\', "/");
 
     let path = if let Some(path) = path.strip_prefix("//?/UNC/") {
         format!("//{path}")
@@ -87,6 +87,5 @@ pub fn normalize_path(path: &Path) -> Result<String, Error> {
         path
     };
 
-    // TODO: strip cwd prefix
     Ok(path)
 }
