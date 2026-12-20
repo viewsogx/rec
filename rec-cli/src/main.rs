@@ -47,7 +47,7 @@ async fn main() {
         "up" | "update" => update_command(&args),
         "rel" | "release" => release_command(&args),
         "rev" | "revert" => revert_command(&args),
-        "h" | "help" | "--help" => print_all_commands(),
+        "h" | "help" | "--help" | "-h" => print_all_commands(),
         _ => print_unknown_command(command),
     }
 
