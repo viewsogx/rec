@@ -1,0 +1,36 @@
+use colored::Colorize;
+use rec_core::load;
+use rec_core::utils::validate_id;
+
+use crate::auth::get_local_user;
+use crate::project::open_project;
+
+pub fn load_command(args: &[String]) {
+    if args.len() != 2 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} load {}",
+            "(1)".red(),
+            "rec".yellow(),
+            "<save_id>".cyan()
+        );
+        return;
+    }
+
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    let Some(user) = get_local_user(&db) else {
+        return;
+    };
+    let save_id = &args[1];
+
+    if validate_id(save_id) {
+        if let Err(error) = load(&db, save_id, &project, true, user) {
+            eprintln!("{error}");
+            return;
+        }
+        println!("Successfully restored save {}.", save_id.bright_green());
+    } else {
+        eprintln!("Specified save id is not in correct hex format!")
+    }
+}

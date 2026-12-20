@@ -1,0 +1,31 @@
+use colored::Colorize;
+use rec_core::revert;
+
+use crate::auth::get_local_user;
+use crate::project::open_project;
+
+pub fn revert_command(args: &[String]) {
+    if args.len() != 1 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} revert",
+            "(0)".red(),
+            "rec".yellow(),
+        );
+        return;
+    }
+
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    let Some(user) = get_local_user(&db) else {
+        return;
+    };
+    match revert(&db, &project, user) {
+        Ok(save_id) => {
+            println!("Successfully restored save {}.", save_id.bright_green());
+        }
+        Err(error) => {
+            eprintln!("{error}");
+        }
+    }
+}

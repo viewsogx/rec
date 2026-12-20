@@ -1,0 +1,40 @@
+use colored::Colorize;
+use rec_core::save;
+
+use crate::auth::get_local_user;
+use crate::project::open_project;
+
+pub fn save_command(args: &[String]) {
+    if args.len() != 2 {
+        eprintln!(
+            "Wrong number of arguments! {} required:\n{} save {}",
+            "(1)".red(),
+            "rec".yellow(),
+            "<message>".cyan()
+        );
+        return;
+    }
+
+    let Some((db, project)) = open_project() else {
+        return;
+    };
+    let Some(user) = get_local_user(&db) else {
+        return;
+    };
+    let large_files = match save(&db, &args[1], &project, false, user) {
+        Ok(large_files) => large_files,
+        Err(error) => {
+            eprintln!("{error}");
+            return;
+        }
+    };
+    println!("{}", "Project saved.".bright_green());
+
+    if !large_files.is_empty() {
+        println!("Couldn't save files over 2GB: ");
+
+        for file in large_files {
+            println!("\t{} - {} MB", file.file_name, file.size / 1_000_000)
+        }
+    }
+}
