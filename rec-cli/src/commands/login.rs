@@ -57,14 +57,12 @@ pub async fn login_command(args: &[String]) {
                         }
                     }
                 }
-
-            // LOCAL ONLY
-            } else {
-                if let Err(err) = set_local_user(&credential) {
-                    eprintln!("{err}");
-                    return;
-                };
             }
+            if let Err(err) = set_local_user(&credential) {
+                eprintln!("{err}");
+                return;
+            };
+
             match credential {
                 Email(email) => {
                     println!(

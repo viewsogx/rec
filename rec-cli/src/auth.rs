@@ -56,7 +56,7 @@ pub async fn get_remote_auth_token(
 }
 
 pub fn save_auth_token(db: &Connection, auth_token: AuthToken) -> Result<(), Error> {
-    let query = "INSERT INTO auth (remote, credential, token) VALUES (?, ?, ?)";
+    let query = "REPLACE INTO auth (remote, credential, token) VALUES (?, ?, ?)";
     let AuthToken {
         remote,
         credential,
