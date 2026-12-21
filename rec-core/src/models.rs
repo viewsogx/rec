@@ -24,10 +24,10 @@ pub enum Credential {
 }
 
 #[derive(Deserialize)]
-pub struct AuthToken {
+pub struct LocalAccessToken {
+    pub user_id: String,
     pub remote: String,
-    pub credential: String,
-    pub token: String,
+    pub token_hash: String,
 }
 
 impl Project {
@@ -62,7 +62,7 @@ pub struct Config {
 }
 
 #[derive(FromRow, Debug)]
-pub struct File {
+pub struct FileHash {
     pub id: String,
     pub save_id: String,
     pub file_name: String,

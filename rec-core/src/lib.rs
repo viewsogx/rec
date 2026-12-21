@@ -2,7 +2,7 @@ pub mod models;
 pub mod utils;
 
 use anyhow::{Error, anyhow};
-use models::{ChangedLine, Config, File, Project, Save, ShortFile};
+use models::{ChangedLine, Config, FileHash, Project, Save, ShortFile};
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
 use std::collections::HashSet;
@@ -236,7 +236,7 @@ pub fn diff(
         project_id,
         get_last_save(db, project)?.id
     );
-    match db.query_one(&query, params![file_path], File::try_from_row) {
+    match db.query_one(&query, params![file_path], FileHash::try_from_row) {
         Ok(saved_file_struct) => {
             // if hashes match, return early
             if saved_file_struct.hash == blake3::hash(&current_file).to_hex().to_string() {
@@ -370,9 +370,9 @@ pub fn load(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}""#,
         project.id.as_ref().unwrap(),
     );
-    let Ok(files): Result<Vec<File>, _> = db
+    let Ok(files): Result<Vec<FileHash>, _> = db
         .prepare(&query)?
-        .query_map([], File::try_from_row)?
+        .query_map([], FileHash::try_from_row)?
         .collect()
     else {
         return Err(anyhow!(

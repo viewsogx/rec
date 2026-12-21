@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use argon2::{Argon2, PasswordVerifier};
-use axum::{Json, Router, extract::Query, http::StatusCode, routing::post};
+use axum::{Json, Router, http::StatusCode, routing::post};
 use rec_core::utils::generate_id;
 
 static ID: LazyLock<String> = LazyLock::new(|| generate_id(32));
@@ -20,27 +20,32 @@ async fn main() {
 }
 
 #[axum::debug_handler]
-async fn login_handler(Json(params): Json<HashMap<String, String>>) -> (StatusCode, Json<String>) {
+async fn login_handler(
+    Json(params): Json<HashMap<String, String>>,
+) -> (StatusCode, Json<HashMap<String, String>>) {
     let credential = params["credential"].clone();
     let password_hash = params["password_hash"].clone();
     let hasher = Argon2::default();
+    let mut json = HashMap::new();
+
     if credential == "viewsogx"
         && hasher
             .verify_password("asd123".to_string().as_bytes(), password_hash.as_str())
             .is_ok()
     {
-        return (StatusCode::OK, Json(ID.to_string()));
+        json.insert("user_id".to_string(), "145ade62f1".to_string());
+        json.insert("token_hash".to_string(), ID.to_string());
+
+        return (StatusCode::OK, Json(json));
     }
-    (
-        StatusCode::UNAUTHORIZED,
-        Json("Invalid credentials".to_string()),
-    )
+    json.insert("message".to_string(), "Invalid credentials".to_string());
+    (StatusCode::UNAUTHORIZED, Json(json))
 }
 #[axum::debug_handler]
 async fn auth_handler(Json(params): Json<HashMap<String, String>>) -> StatusCode {
-    let credential = params["credential"].clone();
-    let token = params["token"].clone();
-    if credential == "viewsogx" && token == ID.to_string() {
+    let user_id = params["user_id"].clone();
+    let token_hash = params["token_hash"].clone();
+    if user_id == "145ade62f1" && token_hash == ID.to_string() {
         return StatusCode::OK;
     }
     StatusCode::UNAUTHORIZED

@@ -47,34 +47,30 @@ CREATE TABLE rec.users (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT username_length CHECK (LENGTH(username) BETWEEN 1 AND 80),
-    CONSTRAINT display_name_length CHECK (LENGTH(display_name) BETWEEN 1 AND 80),
+    CONSTRAINT username_length CHECK (LENGTH(username) BETWEEN 1 AND 20),
+    CONSTRAINT display_name_length CHECK (LENGTH(display_name) BETWEEN 1 AND 35),
     CONSTRAINT bio_length CHECK (LENGTH(bio) <= 1000)
 );
 
 CREATE TABLE rec.access_tokens (
     id rec.id PRIMARY KEY,
     user_id rec.id NOT NULL,
-    name text,
     token_hash text,
-    scope text,
     last_used_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz,
     revoked_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
 
     CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id),
-    CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 80)
 );
 
-CREATE TABLE rec.repositories (
+CREATE TABLE rec.projects (
     id rec.id PRIMARY KEY,
     owner_id rec.id NOT NULL,
-    name text,
+    name text NOT NULL,
     description text,
     visibility rec.visibility NOT NULL DEFAULT 'private',
     default_branch text DEFAULT 'main',
-    storage_path text NOT NULL,
     size_bytes bigint NOT NULL DEFAULT 0,
     number_of_tickets int NOT NULL DEFAULT 0,
     number_of_proposals int NOT NULL DEFAULT 0,
@@ -82,30 +78,30 @@ CREATE TABLE rec.repositories (
     updated_at timestamptz NOT NULL DEFAULT now(),
 
 	CONSTRAINT owner_id_fk FOREIGN KEY (owner_id) REFERENCES rec.users(id),
-    CONSTRAINT repository_name_unique UNIQUE(owner_id, name),
-    CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 80),
+    CONSTRAINT project_name_unique UNIQUE(owner_id, name),
+    CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 35),
     CONSTRAINT description_length CHECK (LENGTH(description) <= 1000)
 );
 
 CREATE TABLE rec.branches (
     id rec.id PRIMARY KEY,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     name text NOT NULL,
     head_save_id rec.id NOT NULL,
     created_by rec.id NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT created_by_fk FOREIGN KEY (created_by) REFERENCES rec.users(id),
 
-    CONSTRAINT branch_name_unique UNIQUE(repository_id, name),
-    CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 80)
+    CONSTRAINT branch_name_unique UNIQUE(project_id, name),
+    CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 40)
 );
 
 CREATE TABLE rec.saves (
     id rec.id PRIMARY KEY,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     branch_id rec.id NOT NULL,
     created_by rec.id NOT NULL,
     hash text NOT NULL,
@@ -115,63 +111,55 @@ CREATE TABLE rec.saves (
     authored_at timestamptz NOT NULL DEFAULT now(),
     indexed_at timestamptz,
 
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT branch_id_fk FOREIGN KEY (branch_id) REFERENCES rec.branches(id),
     CONSTRAINT created_by_fk FOREIGN KEY (created_by) REFERENCES rec.users(id),
 
-    CONSTRAINT hash_unique UNIQUE(repository_id, hash),
+    CONSTRAINT hash_unique UNIQUE(project_id, hash),
     CONSTRAINT save_message_length CHECK (LENGTH(message) <= 1000)
 );
 
-CREATE INDEX repository_authored_at_idx ON rec.saves (repository_id, authored_at);
+CREATE INDEX project_authored_at_idx ON rec.saves (project_id, authored_at);
 
 ALTER TABLE rec.branches
 ADD CONSTRAINT head_save_id_fk
 FOREIGN KEY (head_save_id) REFERENCES rec.saves(id)
 DEFERRABLE INITIALLY DEFERRED;
 
-CREATE TABLE rec.save_parents (
-    save_id rec.id NOT NULL,
-    parent_save_id rec.id NOT NULL,
-    position smallint NOT NULL,
 
-    CONSTRAINT save_parent_pk PRIMARY KEY (save_id, parent_save_id),
-    CONSTRAINT save_id_fk FOREIGN KEY (save_id) REFERENCES rec.saves(id),
-    CONSTRAINT parent_save_id_fk FOREIGN KEY (parent_save_id) REFERENCES rec.saves(id)
-);
 
 CREATE TABLE rec.collaborators (
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     user_id rec.id NOT NULL,
     privilige rec.privilage NOT NULL,
     invited_by rec.id NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT collaboration_pk PRIMARY KEY (repository_id, user_id),
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
+    CONSTRAINT collaboration_pk PRIMARY KEY (project_id, user_id),
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT invited_by_fk FOREIGN KEY (invited_by) REFERENCES rec.users(id),
     CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id)
 );
 
 CREATE TABLE rec.stars (
     user_id rec.id NOT NULL,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT star_pk PRIMARY KEY (user_id, repository_id),
+    CONSTRAINT star_pk PRIMARY KEY (user_id, project_id),
     CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id),
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id)
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id)
 );
 
 CREATE TABLE rec.labels (
     id rec.id PRIMARY KEY,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     name text NOT NULL,
     color_hex text NOT NULL DEFAULT 'FFFFFF',
     description text,
 
-	CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
-    CONSTRAINT repo_label_unique UNIQUE (repository_id, name),
+	CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
+    CONSTRAINT repo_label_unique UNIQUE (project_id, name),
     CONSTRAINT color_hex_length CHECK (LENGTH(color_hex) = 6),
     CONSTRAINT color_hex_format CHECK (color_hex ~ '^[0-9A-Fa-f]{6}$'),
     CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 80),
@@ -181,7 +169,7 @@ CREATE TABLE rec.labels (
 CREATE TABLE rec.tickets (
     id rec.id PRIMARY KEY,
     number int NOT NULL,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     author_id rec.id NOT NULL,
     title text NOT NULL,
     body text,
@@ -191,11 +179,11 @@ CREATE TABLE rec.tickets (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id),
     CONSTRAINT closed_by_fk FOREIGN KEY (closed_by) REFERENCES rec.users(id),
 
-    CONSTRAINT unique_ticket_number UNIQUE (repository_id, number),
+    CONSTRAINT unique_ticket_number UNIQUE (project_id, number),
     CONSTRAINT title_length CHECK (LENGTH(title) BETWEEN 1 AND 80),
     CONSTRAINT ticket_body_length CHECK (LENGTH(body) <= 5000),
     CONSTRAINT ticket_number_not_negative CHECK (number > 0)
@@ -237,7 +225,7 @@ CREATE TABLE rec.ticket_comments (
 
 CREATE TABLE rec.proposals (
     id rec.id PRIMARY KEY,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     number int NOT NULL,
     author_id rec.id NOT NULL,
     title text NOT NULL,
@@ -254,7 +242,7 @@ CREATE TABLE rec.proposals (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id),
     CONSTRAINT source_branch_id_fk FOREIGN KEY (source_branch_id) REFERENCES rec.branches(id),
     CONSTRAINT target_branch_id_fk FOREIGN KEY (target_branch_id) REFERENCES rec.branches(id),
@@ -264,7 +252,7 @@ CREATE TABLE rec.proposals (
     CONSTRAINT merge_save_id_fk FOREIGN KEY (merge_save_id) REFERENCES rec.saves(id),
 
 	CONSTRAINT title_length CHECK (LENGTH(title) BETWEEN 1 AND 80),
-    CONSTRAINT proposal_unique_number UNIQUE (repository_id, number),
+    CONSTRAINT proposal_unique_number UNIQUE (project_id, number),
     CONSTRAINT proposal_number_not_negative CHECK (number > 0)
 );
 
@@ -274,7 +262,6 @@ CREATE TABLE rec.proposal_comments (
     author_id rec.id,
     body text NOT NULL,
     file_path text,
-    line_number int,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
@@ -296,7 +283,7 @@ CREATE TABLE rec.proposal_reviewers (
 
 CREATE TABLE rec.push_events (
     id rec.id PRIMARY KEY,
-    repository_id rec.id NOT NULL,
+    project_id rec.id NOT NULL,
     user_id rec.id NOT NULL,
     branch_id rec.id NOT NULL,
     old_save_id rec.id,
@@ -306,7 +293,7 @@ CREATE TABLE rec.push_events (
 
 	CONSTRAINT old_save_id_fk FOREIGN KEY (old_save_id) REFERENCES rec.saves(id),
 	CONSTRAINT new_save_id_fk FOREIGN KEY (new_save_id) REFERENCES rec.saves(id),
-    CONSTRAINT repository_id_fk FOREIGN KEY (repository_id) REFERENCES rec.repositories(id),
+    CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id),
     CONSTRAINT branch_id_fk FOREIGN KEY (branch_id) REFERENCES rec.branches(id),
 
@@ -343,13 +330,13 @@ $$ LANGUAGE 'plpgsql';
 CREATE FUNCTION rec.increment_tickets()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE rec.repositories
+    UPDATE rec.projects
     SET number_of_tickets = number_of_tickets + 1
-    WHERE id = NEW.repository_id
+    WHERE id = NEW.project_id
     RETURNING number_of_tickets INTO NEW.number;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'No repository found with id %', NEW.repository_id;
+        RAISE EXCEPTION 'No project found with id %', NEW.project_id;
     END IF;
 
     RETURN NEW;
@@ -362,13 +349,13 @@ FOR EACH ROW EXECUTE PROCEDURE rec.increment_tickets();
 CREATE FUNCTION rec.increment_proposals()
 RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE rec.repositories
+    UPDATE rec.projects
     SET number_of_proposals = number_of_proposals + 1
-    WHERE id = NEW.repository_id
+    WHERE id = NEW.project_id
     RETURNING number_of_proposals INTO NEW.number;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'No repository found with id %', NEW.repository_id;
+        RAISE EXCEPTION 'No project found with id %', NEW.project_id;
     END IF;
 
     RETURN NEW;

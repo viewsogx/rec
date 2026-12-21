@@ -3,8 +3,8 @@ use argon2::{Argon2, PasswordHasher};
 use rec_core::{
     DATA_DIR,
     models::{
-        AuthToken,
         Credential::{self, Email, Username},
+        LocalAccessToken,
     },
     utils::validate_password,
 };
@@ -27,7 +27,7 @@ pub async fn get_remote_auth_token(
     remote: String,
     credential: &Credential,
     password_hash: String,
-) -> Result<AuthToken, Error> {
+) -> Result<LocalAccessToken, Error> {
     let credential = match credential {
         Email(c) | Username(c) => c.to_string(),
     };
@@ -44,35 +44,31 @@ pub async fn get_remote_auth_token(
         .await?;
     let status = res.status();
     if status.is_success() {
-        let token: String = res.json().await?;
+        let response: HashMap<String, String> = res.json().await?;
 
-        return Ok(AuthToken {
+        return Ok(LocalAccessToken {
+            user_id: response["user_id"].clone(),
             remote,
-            credential,
-            token,
+            token_hash: response["token_hash"].clone(),
         });
     }
     Err(anyhow!("Failed to fetch auth token"))
 }
 
-pub fn save_auth_token(db: &Connection, auth_token: AuthToken) -> Result<(), Error> {
-    let query = "REPLACE INTO auth (remote, credential, token) VALUES (?, ?, ?)";
-    let AuthToken {
+pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
+    let query = "REPLACE INTO access_tokens (user_id, remote, token_hash) VALUES (?, ?, ?)";
+    let LocalAccessToken {
+        user_id,
         remote,
-        credential,
-        token,
+        token_hash,
     } = auth_token;
-    db.execute(query, params![remote, credential, token])?;
+    db.execute(query, params![user_id, remote, token_hash])?;
     Ok(())
 }
 
-pub fn get_local_auth_token(
-    db: &Connection,
-    remote: &String,
-    credential: &String,
-) -> Result<String, Error> {
-    let query = "SELECT token FROM auth WHERE remote = ? AND credential = ?";
-    let token: String = db.query_one(query, params![remote, credential], |row| row.get(0))?;
+pub fn get_local_auth_token(db: &Connection, remote: &String) -> Result<String, Error> {
+    let query = "SELECT token FROM access_tokens WHERE remote = ?";
+    let token: String = db.query_one(query, params![remote], |row| row.get(0))?;
     Ok(token)
 }
 
@@ -84,7 +80,7 @@ pub async fn check_local_token(
     let credential = match credential {
         Email(c) | Username(c) => c.to_string(),
     };
-    let token = get_local_auth_token(db, remote, &credential)?;
+    let token = get_local_auth_token(db, remote)?;
     is_authorized(remote, &credential, &token).await?;
     Ok(())
 }

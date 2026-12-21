@@ -36,7 +36,7 @@ pub fn validate_credential(input: &String) -> Result<Credential, Error> {
     if parts.len() != 2 {
         let chars: Vec<char> = input.chars().collect();
         let valid_username = chars.len() >= 3
-            && chars.len() <= 24
+            && chars.len() <= 20
             && chars[0].is_ascii_alphanumeric()
             && chars[chars.len() - 1].is_ascii_alphanumeric()
             && chars
