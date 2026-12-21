@@ -2,6 +2,7 @@ use colored::Colorize;
 use rec_core::models::Credential::{Email, Username};
 use rec_core::set_local_user;
 use rec_core::utils::validate_credential;
+use spinoff::{Color, Spinner, spinners};
 
 use crate::auth::{check_local_token, get_remote_auth_token, password_prompt, save_auth_token};
 use crate::project::open_project;
@@ -37,6 +38,12 @@ pub async fn login_command(args: &[String]) {
                                 return;
                             }
                             Ok(password_hash) => {
+                                let mut spinner = Spinner::new(
+                                    spinners::Aesthetic,
+                                    "Logging in...",
+                                    Color::Yellow,
+                                );
+
                                 let Ok(auth_token) = get_remote_auth_token(
                                     remote.to_string(),
                                     &credential,
@@ -44,15 +51,17 @@ pub async fn login_command(args: &[String]) {
                                 )
                                 .await
                                 else {
-                                    eprintln!("Failed to login to remote: {remote}");
+                                    spinner.fail(&format!("Failed to login to remote: {remote}"));
                                     return;
                                 };
                                 if let Err(err) = save_auth_token(&db, auth_token) {
-                                    eprintln!(
+                                    spinner.fail(&format!(
                                         "Failed to save auth token for remote: {remote} ({err})"
-                                    );
+                                    ));
+
                                     return;
                                 }
+                                spinner.success("");
                             }
                         }
                     }
@@ -62,16 +71,15 @@ pub async fn login_command(args: &[String]) {
                 eprintln!("{err}");
                 return;
             };
-
             match credential {
                 Email(email) => {
-                    println!(
+                    eprintln!(
                         "Successfully logged in with email: {}",
                         email.bright_green()
                     );
                 }
                 Username(username) => {
-                    println!(
+                    eprintln!(
                         "Successfully logged in with username: {}",
                         username.bright_green()
                     );
