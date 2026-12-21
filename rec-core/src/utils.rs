@@ -17,7 +17,7 @@ pub fn format_timestamp(timestamp_ms: i64) -> String {
 }
 
 pub fn validate_id(id: &String) -> bool {
-    id.len() == 10 && id.bytes().all(|b| b.is_ascii_hexdigit())
+    id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 pub fn validate_password(password: &String) -> bool {
@@ -68,12 +68,12 @@ pub fn get_timestamp() -> i64 {
         .unwrap()
         .as_millis() as i64
 }
-pub fn generate_id(len: u8) -> String {
+pub fn generate_id() -> String {
     const HEX: [char; 16] = [
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
     ];
 
-    nanoid!(len as usize, &HEX)
+    nanoid!(12, &HEX)
 }
 
 pub fn normalize_path(path: &Path) -> Result<String, Error> {

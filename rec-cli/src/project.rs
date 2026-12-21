@@ -68,7 +68,7 @@ fn load_project() -> Option<Project> {
             return None;
         }
     } else {
-        let proj_id = generate_id(10);
+        let proj_id = generate_id();
         if let Err(err) = fs::write("rec.toml", format!("{toml}\nid = \"{proj_id}\"")) {
             eprintln!("Failed to update rec.toml:\n{}", err.to_string());
             return None;

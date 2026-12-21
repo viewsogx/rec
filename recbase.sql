@@ -3,7 +3,7 @@ DROP SCHEMA IF EXISTS rec CASCADE;
 CREATE SCHEMA rec;
 
 CREATE DOMAIN rec.id AS text
-CHECK (VALUE ~ '^[0-9A-Fa-f]{10}$');
+CHECK (VALUE ~ '^[0-9A-Fa-f]{12}$');
 
 CREATE TYPE rec.visibility AS ENUM(
     'private',

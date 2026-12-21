@@ -4,7 +4,7 @@ use argon2::{Argon2, PasswordVerifier};
 use axum::{Json, Router, http::StatusCode, routing::post};
 use rec_core::utils::generate_id;
 
-static ID: LazyLock<String> = LazyLock::new(|| generate_id(32));
+static ID: LazyLock<String> = LazyLock::new(|| generate_id());
 
 #[tokio::main]
 async fn main() {
