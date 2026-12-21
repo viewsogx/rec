@@ -12,18 +12,14 @@
 - [ ] **Junction loop crashes with stack overflow.** `rec save` on a project containing a junction back to itself printed `thread 'main' ... has overflowed its stack` instead of rejecting or skipping the cycle. It should reject symlinks/junctions or use cycle detection and a nonzero error.
 - [x] **Load can perform partial restores before failing.** Loading a snapshot while a saved file is missing produced `os error 2`, restored `a.txt` first, left `extra.txt` behind, and did not create the expected undo save. Root cause is `project.ignores(file_path)?` calling `normalize_path()` with `canonicalize()` on every saved path, so every missing or unreadable path aborts traversal.
 - [x] **Load is unsafe against readonly files.** Loading into a read-only file returns `Access is denied. (os error 5)`, leaves the target unchanged, and CLI exits 0. A readonly restore should use an atomic temp file or clear read-only with permission fallback, then restore file mode.
-- [ ] **Directory/file conflicts are unsafe.** Saved file vs local directory and local file vs saved directory both return access-denied errors and can leave mixed state. `load` should detect conflicts before writing and either report and abort atomically or intentionally replace with a clear `--force` model.
 - [x] **Copied/moved project load writes into the original absolute path.** A project copied to another directory with the same `rec.toml` id can delete the target file and restore the source absolute path, leaving the target unchanged. Snapshot paths must be project-relative and/or move/copy should rebind project IDs.
-- [ ] **Load can leave partial state with no transaction.** Files are written sequentially, extra files are deleted later, and the undo save is created afterward. Failure midway leaves a mixed snapshot and no rollback.
 
 ## High
 
-- [ ] **Undo save is still post-load, not pre-load.** `<< Loaded save: id >>` hashes equal the restored target, not the pre-load state. Move pre-load snapshot creation before restoration or document that this is only a marker.
+- [ ] **Load can leave partial state with no transaction.** Files are written sequentially, extra files are deleted later, and the undo save is created afterward. Failure midway leaves a mixed snapshot and no rollback.
 - [ ] **No save transaction on disk/database.** Hash blobs, hash rows, and save row are committed separately. Interrupted save may create orphan blobs/rows or a save with no row. `clean()` cleans this up but cannot restore or rollback partially failed saves.
 - [ ] **Corrupt blob + `diff` false negative.** If current content hash matches saved hash but the blob is corrupted, `diff` immediately returns `No changes.` and never reads the blob. `diff` should validate saved blob existence/decompression before using the hash shortcut.
 - [ ] **Corrupt blob load exits 0.** Zstd “Src size is incorrect” is printed, but `rec load` returns success-style exit code 0 and no undo save cleanup occurs.
-- [ ] **No symlink/junction policy.** Junction loop crashes. External symlinks may escape the project during save/load/status/diff. `get_directory()` follows canonicalized paths and may operate outside the project.
-- [ ] **GC per project can break shared blob assumptions.** Blobs are project-foldered now, but `clean()` assumes project-local hashes and removes by project directory. Cross-project dedup is no longer meaningful. GC should enumerate project-local references and never remove a blob until no save references it.
 - [ ] **GC is not run atomically with save.** `save()` calls `clean()` before new blob writes, then saves and writes; concurrent saves could race deletion.
 - [ ] **GC silently returns success after removing corrupt/unreferenced blobs.** `clean()` does not report counts or bytes reclaimed and cannot distinguish a manually corrupted referenced blob from a missing blob.
 
@@ -37,6 +33,7 @@
 - [ ] **SQL is table-name/save-id interpolated.** Save IDs are validated in load for CLI, but `load()` itself accepts arbitrary save_id and interpolates it into SQL; project IDs are also interpolated. Use parameterized queries where possible and validate project IDs centrally.
 - [ ] **No database locking test.** Concurrent `rec save/list/load/clean` processes can race table writes, blob writes, and GC; no lock protocol was added.
 - [ ] **Root `rec.toml` and ignored files.** Root config is always saved and restored, while ignore rules should not let a local config hide project identity. Nested `rec.toml` is saved/restored where not ignored.
+- [ ] **Directory/file conflicts are unsafe.** Saved file vs local directory and local file vs saved directory both return access-denied errors and can leave mixed state. `load` should detect conflicts before writing and either report and abort atomically or intentionally replace with a clear `--force` model.
 
 ## Low / UX
 

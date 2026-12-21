@@ -95,7 +95,7 @@ fn save_files(
 ) -> Result<Vec<ShortFile>, Error> {
     let mut large_files = Vec::new();
     for path in get_directory(dir, project)? {
-        if path.is_dir() {
+        if path.is_dir() || path.is_symlink() {
             continue;
         }
         let absolute_path = path.to_str().unwrap().to_string();
