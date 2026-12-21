@@ -29,6 +29,8 @@ reqwest = { version = "0.13.5", features = ["json"] }
 argon2 = "0.6.0"
 anyhow = "1.0.104"
 spinoff = "0.8.0"
+rusqlite-from-row = "0.2.5"
+
 
 [target.'cfg(windows)'.dependencies]
 hf = "0.6"

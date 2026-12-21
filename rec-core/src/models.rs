@@ -23,7 +23,7 @@ pub enum Credential {
     Username(String),
 }
 
-#[derive(Deserialize)]
+#[derive(FromRow)]
 pub struct LocalAccessToken {
     pub user_id: String,
     pub remote: String,

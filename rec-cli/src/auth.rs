@@ -10,6 +10,7 @@ use rec_core::{
 };
 use reqwest::StatusCode;
 use rusqlite::{Connection, params};
+use rusqlite_from_row::FromRow;
 use std::{collections::HashMap, fs};
 
 pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
@@ -56,7 +57,11 @@ pub async fn get_remote_auth_token(
 }
 
 pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
-    let query = "REPLACE INTO access_tokens (user_id, remote, token_hash) VALUES (?, ?, ?)";
+    let query = "INSERT INTO access_tokens (user_id, remote, token_hash)
+    VALUES (?, ?, ?)
+    ON CONFLICT(remote) DO UPDATE SET
+        user_id = excluded.user_id,
+        token_hash = excluded.token_hash";
     let LocalAccessToken {
         user_id,
         remote,
@@ -66,9 +71,9 @@ pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<
     Ok(())
 }
 
-pub fn get_local_auth_token(db: &Connection, remote: &String) -> Result<String, Error> {
-    let query = "SELECT token FROM access_tokens WHERE remote = ?";
-    let token: String = db.query_one(query, params![remote], |row| row.get(0))?;
+pub fn get_local_access_token(db: &Connection, remote: &String) -> Result<LocalAccessToken, Error> {
+    let query = "SELECT * FROM access_tokens WHERE remote = ?";
+    let token = db.query_row(query, params![remote], LocalAccessToken::try_from_row)?;
     Ok(token)
 }
 
@@ -80,7 +85,7 @@ pub async fn check_local_token(
     let credential = match credential {
         Email(c) | Username(c) => c.to_string(),
     };
-    let token = get_local_auth_token(db, remote)?;
+    let token = get_local_access_token(db, remote)?;
     is_authorized(remote, &credential, &token).await?;
     Ok(())
 }
@@ -88,11 +93,11 @@ pub async fn check_local_token(
 pub async fn is_authorized(
     remote: &String,
     credential: &String,
-    token: &String,
+    token: &LocalAccessToken,
 ) -> Result<(), Error> {
     let mut map = HashMap::new();
-    map.insert("credential", &credential);
-    map.insert("token", &token);
+    map.insert("user_id", &token.user_id);
+    map.insert("token_hash", &token.token_hash);
 
     // TODO: replace localhost with remote when real backend is ready
     let client = reqwest::Client::new();
