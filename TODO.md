@@ -37,7 +37,7 @@
 
 ## Low / UX
 
-- [ ] **Timestamp fixed-width display can overflow branch column** for long branch names. Branch column is only visual width 6; long branches push comment right but do not truncate. It should have a fixed format or dynamic header widths.
+- [x] **Timestamp fixed-width display can overflow branch column** for long branch names. Branch column is only visual width 6; long branches push comment right but do not truncate. It should have a fixed format or dynamic header widths.
 - [ ] **Unknown/planned commands stay unknown.** `merge`, `log`, `login`, `push`, `sync`, `clone`, `branch` have no implementation. `help`/`h`/`--help` work.
 - [ ] **Wrong argument counts for load/clean/some commands print misleading text.** `clean_command()` says `Wrong number ... rec load` instead of `rec clean`.
 - [ ] **Comment truncation and Unicode.** A 19 ASCII + `é` comment tests fine, fixed-width display no panic. Exact comment length threshold is still character vs byte mixed (`save.comment.len()` checks bytes while `chars().take` prints chars).

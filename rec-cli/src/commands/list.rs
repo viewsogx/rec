@@ -43,7 +43,7 @@ pub fn list_command(args: &[String]) {
                 println!(
                     "{}",
                     format!(
-                        "{:<10}  {:<24}  {:<6}  {:<13}  {}",
+                        "{:<10}  {:<24}  {:<20}  {:<23}  {}",
                         "id", "timestamp", "branch", "author", "comment"
                     )
                     .red()
@@ -51,11 +51,11 @@ pub fn list_command(args: &[String]) {
                 for save in saves {
                     let timestamp = format_timestamp(save.timestamp);
                     println!(
-                        "{:<10}  {:<24}  {:<6}  {:<13}  {}",
+                        "{:<10}  {:<24}  {:<20}  {:<23}  {}",
                         save.id,
                         timestamp,
-                        save.branch,
-                        truncate_string(save.author, 10),
+                        truncate_string(save.branch, 20),
+                        truncate_string(save.author, 20),
                         truncate_string(save.comment, 30)
                     )
                 }
