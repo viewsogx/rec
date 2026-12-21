@@ -3,14 +3,14 @@ DROP SCHEMA IF EXISTS rec CASCADE;
 CREATE SCHEMA rec;
 
 CREATE DOMAIN rec.id AS text
-CHECK (char_length(VALUE) = 10);
+CHECK (VALUE ~ '^[0-9A-Fa-f]{10}$');
 
 CREATE TYPE rec.visibility AS ENUM(
     'private',
     'public'
 );
 
-CREATE TYPE rec.privilage AS ENUM(
+CREATE TYPE rec.privilege AS ENUM(
     'read',
     'read&write',
     'admin'
@@ -47,7 +47,10 @@ CREATE TABLE rec.users (
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT username_length CHECK (LENGTH(username) BETWEEN 1 AND 20),
+    CONSTRAINT username_format CHECK (
+        username ~ '^[A-Za-z0-9][A-Za-z0-9_-]{1,18}[A-Za-z0-9]$'
+    ),
+    CONSTRAINT failed_login_count_nonnegative CHECK (failed_login_count >= 0),
     CONSTRAINT display_name_length CHECK (LENGTH(display_name) BETWEEN 1 AND 35),
     CONSTRAINT bio_length CHECK (LENGTH(bio) <= 1000)
 );
@@ -55,13 +58,13 @@ CREATE TABLE rec.users (
 CREATE TABLE rec.access_tokens (
     id rec.id PRIMARY KEY,
     user_id rec.id NOT NULL,
-    token_hash text,
+    token_hash text NOT NULL UNIQUE,
     last_used_at timestamptz NOT NULL DEFAULT now(),
     expires_at timestamptz,
     revoked_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now(),
 
-    CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id),
+    CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id)
 );
 
 CREATE TABLE rec.projects (
@@ -70,8 +73,9 @@ CREATE TABLE rec.projects (
     name text NOT NULL,
     description text,
     visibility rec.visibility NOT NULL DEFAULT 'private',
-    default_branch text DEFAULT 'main',
+    default_branch text NOT NULL DEFAULT 'main',
     size_bytes bigint NOT NULL DEFAULT 0,
+    -- Monotonic ticket/proposal number allocators (not live row counts).
     number_of_tickets int NOT NULL DEFAULT 0,
     number_of_proposals int NOT NULL DEFAULT 0,
     created_at timestamptz NOT NULL DEFAULT now(),
@@ -79,6 +83,9 @@ CREATE TABLE rec.projects (
 
 	CONSTRAINT owner_id_fk FOREIGN KEY (owner_id) REFERENCES rec.users(id),
     CONSTRAINT project_name_unique UNIQUE(owner_id, name),
+    CONSTRAINT size_bytes_nonnegative CHECK (size_bytes >= 0),
+    CONSTRAINT number_of_tickets_nonnegative CHECK (number_of_tickets >= 0),
+    CONSTRAINT number_of_proposals_nonnegative CHECK (number_of_proposals >= 0),
     CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 35),
     CONSTRAINT description_length CHECK (LENGTH(description) <= 1000)
 );
@@ -96,6 +103,7 @@ CREATE TABLE rec.branches (
     CONSTRAINT created_by_fk FOREIGN KEY (created_by) REFERENCES rec.users(id),
 
     CONSTRAINT branch_name_unique UNIQUE(project_id, name),
+    CONSTRAINT branch_project_id_unique UNIQUE(project_id, id),
     CONSTRAINT name_length CHECK (LENGTH(name) BETWEEN 1 AND 40)
 );
 
@@ -112,9 +120,12 @@ CREATE TABLE rec.saves (
     indexed_at timestamptz,
 
     CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
-    CONSTRAINT branch_id_fk FOREIGN KEY (branch_id) REFERENCES rec.branches(id),
+    CONSTRAINT branch_id_fk FOREIGN KEY (project_id, branch_id)
+        REFERENCES rec.branches(project_id, id),
     CONSTRAINT created_by_fk FOREIGN KEY (created_by) REFERENCES rec.users(id),
 
+    CONSTRAINT save_project_id_unique UNIQUE(project_id, id),
+    CONSTRAINT save_project_branch_id_unique UNIQUE(project_id, branch_id, id),
     CONSTRAINT hash_unique UNIQUE(project_id, hash),
     CONSTRAINT save_message_length CHECK (LENGTH(message) <= 1000)
 );
@@ -123,7 +134,8 @@ CREATE INDEX project_authored_at_idx ON rec.saves (project_id, authored_at);
 
 ALTER TABLE rec.branches
 ADD CONSTRAINT head_save_id_fk
-FOREIGN KEY (head_save_id) REFERENCES rec.saves(id)
+FOREIGN KEY (project_id, id, head_save_id)
+REFERENCES rec.saves(project_id, branch_id, id)
 DEFERRABLE INITIALLY DEFERRED;
 
 
@@ -131,7 +143,7 @@ DEFERRABLE INITIALLY DEFERRED;
 CREATE TABLE rec.collaborators (
     project_id rec.id NOT NULL,
     user_id rec.id NOT NULL,
-    privilige rec.privilage NOT NULL,
+    privilege rec.privilege NOT NULL,
     invited_by rec.id NOT NULL,
     created_at timestamptz NOT NULL DEFAULT now(),
 
@@ -159,6 +171,7 @@ CREATE TABLE rec.labels (
     description text,
 
 	CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
+    CONSTRAINT label_project_id_unique UNIQUE (project_id, id),
     CONSTRAINT repo_label_unique UNIQUE (project_id, name),
     CONSTRAINT color_hex_length CHECK (LENGTH(color_hex) = 6),
     CONSTRAINT color_hex_format CHECK (color_hex ~ '^[0-9A-Fa-f]{6}$'),
@@ -183,23 +196,31 @@ CREATE TABLE rec.tickets (
     CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id),
     CONSTRAINT closed_by_fk FOREIGN KEY (closed_by) REFERENCES rec.users(id),
 
+    CONSTRAINT ticket_project_id_unique UNIQUE (project_id, id),
     CONSTRAINT unique_ticket_number UNIQUE (project_id, number),
     CONSTRAINT title_length CHECK (LENGTH(title) BETWEEN 1 AND 80),
     CONSTRAINT ticket_body_length CHECK (LENGTH(body) <= 5000),
+    CONSTRAINT ticket_status_fields CHECK (
+        (status = 'open' AND closed_by IS NULL AND closed_at IS NULL)
+        OR (status = 'close' AND closed_at IS NOT NULL)
+    ),
     CONSTRAINT ticket_number_not_negative CHECK (number > 0)
 );
 
 ALTER TABLE rec.saves
 ADD CONSTRAINT ticket_id_fk
-FOREIGN KEY (ticket_id) REFERENCES rec.tickets(id);
+FOREIGN KEY (project_id, ticket_id) REFERENCES rec.tickets(project_id, id);
 
 CREATE TABLE rec.ticket_labels (
+    project_id rec.id NOT NULL,
     ticket_id rec.id NOT NULL,
     label_id rec.id NOT NULL,
 
     CONSTRAINT ticket_label_pk PRIMARY KEY (ticket_id, label_id),
-    CONSTRAINT ticket_id_fk FOREIGN KEY (ticket_id) REFERENCES rec.tickets(id),
-    CONSTRAINT label_id_fk FOREIGN KEY (label_id) REFERENCES rec.labels(id)
+    CONSTRAINT ticket_label_ticket_fk FOREIGN KEY (project_id, ticket_id)
+        REFERENCES rec.tickets(project_id, id),
+    CONSTRAINT ticket_label_label_fk FOREIGN KEY (project_id, label_id)
+        REFERENCES rec.labels(project_id, id)
 );
 
 CREATE TABLE rec.ticket_assignees (
@@ -220,7 +241,8 @@ CREATE TABLE rec.ticket_comments (
     updated_at timestamptz NOT NULL DEFAULT now(),
 
     CONSTRAINT ticket_id_fk FOREIGN KEY (ticket_id) REFERENCES rec.tickets(id),
-    CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id)
+    CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id),
+    CONSTRAINT ticket_comment_body_length CHECK (LENGTH(body) BETWEEN 1 AND 5000)
 );
 
 CREATE TABLE rec.proposals (
@@ -235,6 +257,7 @@ CREATE TABLE rec.proposals (
     base_save_id rec.id NOT NULL,
     head_save_id rec.id NOT NULL,
     status rec.proposal_status NOT NULL DEFAULT 'open',
+    closed_by rec.id,
     merged_by rec.id,
     merge_save_id rec.id,
     merged_at timestamptz,
@@ -244,14 +267,30 @@ CREATE TABLE rec.proposals (
 
     CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id),
-    CONSTRAINT source_branch_id_fk FOREIGN KEY (source_branch_id) REFERENCES rec.branches(id),
-    CONSTRAINT target_branch_id_fk FOREIGN KEY (target_branch_id) REFERENCES rec.branches(id),
-    CONSTRAINT base_save_id_fk FOREIGN KEY (base_save_id) REFERENCES rec.saves(id),
-    CONSTRAINT head_save_id_fk FOREIGN KEY (head_save_id) REFERENCES rec.saves(id),
+    CONSTRAINT source_branch_id_fk FOREIGN KEY (project_id, source_branch_id)
+        REFERENCES rec.branches(project_id, id),
+    CONSTRAINT target_branch_id_fk FOREIGN KEY (project_id, target_branch_id)
+        REFERENCES rec.branches(project_id, id),
+    CONSTRAINT base_save_id_fk FOREIGN KEY (project_id, target_branch_id, base_save_id)
+        REFERENCES rec.saves(project_id, branch_id, id),
+    CONSTRAINT head_save_id_fk FOREIGN KEY (project_id, source_branch_id, head_save_id)
+        REFERENCES rec.saves(project_id, branch_id, id),
+    CONSTRAINT closed_by_fk FOREIGN KEY (closed_by) REFERENCES rec.users(id),
     CONSTRAINT merged_by_fk FOREIGN KEY (merged_by) REFERENCES rec.users(id),
-    CONSTRAINT merge_save_id_fk FOREIGN KEY (merge_save_id) REFERENCES rec.saves(id),
+    CONSTRAINT merge_save_id_fk FOREIGN KEY (project_id, target_branch_id, merge_save_id)
+        REFERENCES rec.saves(project_id, branch_id, id),
 
 	CONSTRAINT title_length CHECK (LENGTH(title) BETWEEN 1 AND 80),
+    CONSTRAINT proposal_body_length CHECK (LENGTH(body) BETWEEN 1 AND 5000),
+    CONSTRAINT proposal_branches_differ CHECK (source_branch_id <> target_branch_id),
+    CONSTRAINT proposal_status_fields CHECK (
+        (status = 'open' AND closed_by IS NULL AND closed_at IS NULL
+            AND merged_by IS NULL AND merged_at IS NULL AND merge_save_id IS NULL)
+        OR (status = 'close' AND closed_by IS NOT NULL AND closed_at IS NOT NULL
+            AND merged_by IS NULL AND merged_at IS NULL AND merge_save_id IS NULL)
+        OR (status = 'merged' AND closed_by IS NULL AND merged_by IS NOT NULL
+            AND merged_at IS NOT NULL AND merge_save_id IS NOT NULL)
+    ),
     CONSTRAINT proposal_unique_number UNIQUE (project_id, number),
     CONSTRAINT proposal_number_not_negative CHECK (number > 0)
 );
@@ -267,7 +306,7 @@ CREATE TABLE rec.proposal_comments (
 
     CONSTRAINT proposal_id_fk FOREIGN KEY (proposal_id) REFERENCES rec.proposals(id),
     CONSTRAINT author_id_fk FOREIGN KEY (author_id) REFERENCES rec.users(id),
-    CONSTRAINT proposal_body_length CHECK (LENGTH(body) <= 5000)
+    CONSTRAINT proposal_body_length CHECK (LENGTH(body) BETWEEN 1 AND 5000)
 );
 
 CREATE TABLE rec.proposal_reviewers (
@@ -278,7 +317,11 @@ CREATE TABLE rec.proposal_reviewers (
 
     CONSTRAINT proposal_reviewer_pk PRIMARY KEY (proposal_id, reviewer_id),
     CONSTRAINT proposal_id_fk FOREIGN KEY (proposal_id) REFERENCES rec.proposals(id),
-    CONSTRAINT reviewer_id_fk FOREIGN KEY (reviewer_id) REFERENCES rec.users(id)
+    CONSTRAINT reviewer_id_fk FOREIGN KEY (reviewer_id) REFERENCES rec.users(id),
+    CONSTRAINT reviewer_reviewed_at CHECK (
+        (state = 'pending' AND reviewed_at IS NULL)
+        OR (state <> 'pending' AND reviewed_at IS NOT NULL)
+    )
 );
 
 CREATE TABLE rec.push_events (
@@ -291,13 +334,17 @@ CREATE TABLE rec.push_events (
     save_count int NOT NULL,
     pushed_at timestamptz NOT NULL DEFAULT now(),
 
-	CONSTRAINT old_save_id_fk FOREIGN KEY (old_save_id) REFERENCES rec.saves(id),
-	CONSTRAINT new_save_id_fk FOREIGN KEY (new_save_id) REFERENCES rec.saves(id),
+	CONSTRAINT old_save_id_fk FOREIGN KEY (project_id, branch_id, old_save_id)
+        REFERENCES rec.saves(project_id, branch_id, id),
+	CONSTRAINT new_save_id_fk FOREIGN KEY (project_id, branch_id, new_save_id)
+        REFERENCES rec.saves(project_id, branch_id, id),
     CONSTRAINT project_id_fk FOREIGN KEY (project_id) REFERENCES rec.projects(id),
     CONSTRAINT user_id_fk FOREIGN KEY (user_id) REFERENCES rec.users(id),
-    CONSTRAINT branch_id_fk FOREIGN KEY (branch_id) REFERENCES rec.branches(id),
+    CONSTRAINT branch_id_fk FOREIGN KEY (project_id, branch_id)
+        REFERENCES rec.branches(project_id, id),
 
-    CONSTRAINT saves_supplied CHECK (save_count > 0)
+    CONSTRAINT saves_supplied CHECK (save_count > 0),
+    CONSTRAINT push_advances_head CHECK (old_save_id IS NULL OR old_save_id <> new_save_id)
 );
 
 CREATE FUNCTION rec.set_updated_at()
