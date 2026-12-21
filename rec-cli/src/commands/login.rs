@@ -10,7 +10,7 @@ pub async fn login_command(args: &[String]) {
     if args.len() != 2 {
         eprintln!(
             "Wrong number of arguments! {} required:\n{} login {}",
-            "(1-2)".red(),
+            "(1)".red(),
             "rec".yellow(),
             "<username-or-email>".cyan(),
         );
