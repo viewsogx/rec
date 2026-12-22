@@ -5,6 +5,7 @@ use axum::{Json, Router, http::StatusCode, routing::post};
 use rec_core::utils::generate_id;
 
 static ID: LazyLock<String> = LazyLock::new(|| generate_id());
+static ID2: LazyLock<String> = LazyLock::new(|| generate_id());
 
 #[tokio::main]
 async fn main() {
@@ -12,9 +13,9 @@ async fn main() {
         .route("/api/login", post(login_handler))
         .route("/api/auth", post(auth_handler));
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:3010").await.unwrap();
 
-    println!("Listening on http://localhost:3000");
+    println!("Listening on http://localhost:3010");
 
     axum::serve(listener, app).await.unwrap();
 }
@@ -33,19 +34,31 @@ async fn login_handler(
             .verify_password("asd123".to_string().as_bytes(), password_hash.as_str())
             .is_ok()
     {
-        json.insert("user_id".to_string(), "145ade62f1".to_string());
+        json.insert("user_id".to_string(), "145ade62f122".to_string());
         json.insert("token_hash".to_string(), ID.to_string());
+
+        return (StatusCode::OK, Json(json));
+    } else if credential == "johndoe"
+        && hasher
+            .verify_password("dsa321".to_string().as_bytes(), password_hash.as_str())
+            .is_ok()
+    {
+        json.insert("user_id".to_string(), "415ade62f122".to_string());
+        json.insert("token_hash".to_string(), ID2.to_string());
 
         return (StatusCode::OK, Json(json));
     }
     json.insert("message".to_string(), "Invalid credentials".to_string());
     (StatusCode::UNAUTHORIZED, Json(json))
 }
+
 #[axum::debug_handler]
 async fn auth_handler(Json(params): Json<HashMap<String, String>>) -> StatusCode {
     let user_id = params["user_id"].clone();
     let token_hash = params["token_hash"].clone();
-    if user_id == "145ade62f1" && token_hash == ID.to_string() {
+    if user_id == "145ade62f122" && token_hash == ID.to_string() {
+        return StatusCode::OK;
+    } else if user_id == "415ade62f122" && token_hash == ID2.to_string() {
         return StatusCode::OK;
     }
     StatusCode::UNAUTHORIZED

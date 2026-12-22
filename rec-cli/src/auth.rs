@@ -36,10 +36,9 @@ pub async fn get_remote_auth_token(
     map.insert("credential", &credential);
     map.insert("password_hash", &password_hash);
 
-    // TODO: replace localhost with remote when real backend is ready
     let client = reqwest::Client::new();
     let res = client
-        .post(format!("http://localhost:3000/api/login"))
+        .post(format!("https://{remote}/api/login"))
         .json(&map)
         .send()
         .await?;
@@ -80,29 +79,21 @@ pub fn get_local_access_token(db: &Connection, remote: &String) -> Result<LocalA
 pub async fn check_local_token(
     db: &Connection,
     remote: &String,
-    credential: &Credential,
 ) -> Result<(), Error> {
-    let credential = match credential {
-        Email(c) | Username(c) => c.to_string(),
-    };
+  
     let token = get_local_access_token(db, remote)?;
-    is_authorized(remote, &credential, &token).await?;
+    is_authorized(&token).await?;
     Ok(())
 }
 
-pub async fn is_authorized(
-    remote: &String,
-    credential: &String,
-    token: &LocalAccessToken,
-) -> Result<(), Error> {
+pub async fn is_authorized(token: &LocalAccessToken) -> Result<(), Error> {
     let mut map = HashMap::new();
     map.insert("user_id", &token.user_id);
     map.insert("token_hash", &token.token_hash);
 
-    // TODO: replace localhost with remote when real backend is ready
     let client = reqwest::Client::new();
     let res = client
-        .post(format!("http://localhost:3000/api/auth"))
+        .post(format!("https://{}/api/auth", token.remote))
         .json(&map)
         .send()
         .await?;
@@ -111,7 +102,7 @@ pub async fn is_authorized(
     if result.is_success() {
         return Ok(());
     }
-    Err(anyhow!("Bad auth token for {remote} as {credential}"))
+    Err(anyhow!("Bad auth token for {}", token.remote))
 }
 
 pub fn get_local_user() -> Result<String, Error> {
