@@ -8,10 +8,19 @@ use rec_core::{
     },
     utils::validate_password,
 };
-use reqwest::StatusCode;
+use reqwest::Client;
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
-use std::{collections::HashMap, fs};
+use std::{collections::HashMap, fs, sync::LazyLock, time::Duration};
+
+static CLIENT: LazyLock<Client> = LazyLock::new(|| {
+    Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .user_agent(concat!("rec/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .expect("failed to build HTTP client")
+});
 
 pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
     let prompt = format!("Type password for remote ({remote_name}): ");
@@ -24,45 +33,12 @@ pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
         .to_string())
 }
 
-pub async fn get_remote_auth_token(
-    remote: String,
-    credential: &Credential,
-    password_hash: String,
-) -> Result<LocalAccessToken, Error> {
-    let credential = match credential {
-        Email(c) | Username(c) => c.to_string(),
-    };
-    let mut map = HashMap::new();
-    map.insert("credential", &credential);
-    map.insert("password_hash", &password_hash);
-
-    let client = reqwest::Client::new();
-    let res = client
-        .post(format!("https://{remote}/api/login"))
-        .json(&map)
-        .send()
-        .await?;
-    let status = res.status();
-    if status.is_success() {
-        let response: HashMap<String, String> = res.json().await?;
-
-        return Ok(LocalAccessToken {
-            user_id: response["user_id"].clone(),
-            remote,
-            token_hash: response["token_hash"].clone(),
-            credential,
-        });
-    }
-    Err(anyhow!("Failed to fetch auth token"))
-}
-
 pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
     let query = "INSERT INTO access_tokens (user_id, remote, token_hash, credential)
     VALUES (?, ?, ?, ?)
-    ON CONFLICT(token_hash) DO UPDATE SET
+    ON CONFLICT(remote, credential) DO UPDATE SET
         user_id = excluded.user_id,
-        remote = excluded.remote,
-        credential = excluded.credential
+        token_hash = excluded.token_hash
         ";
     let LocalAccessToken {
         user_id,
@@ -101,23 +77,58 @@ pub async fn check_local_token(
     Ok(())
 }
 
-pub async fn is_authorized(token: &LocalAccessToken) -> Result<(), Error> {
+pub async fn get_remote_auth_token(
+    remote: String,
+    credential: &Credential,
+    password_hash: String,
+) -> Result<LocalAccessToken, Error> {
+    let credential = match credential {
+        Email(c) | Username(c) => c.to_string(),
+    };
     let mut map = HashMap::new();
-    map.insert("user_id", &token.user_id);
-    map.insert("token_hash", &token.token_hash);
+    map.insert("credential", &credential);
+    map.insert("password_hash", &password_hash);
 
-    let client = reqwest::Client::new();
-    let res = client
-        .post(format!("https://{}/api/auth", token.remote))
+    let res = CLIENT
+        .post(format!("https://{remote}/api/login"))
         .json(&map)
         .send()
         .await?;
+    let status = res.status();
+    if status.is_success() {
+        let response: HashMap<String, String> = res.json().await?;
 
-    let result: StatusCode = res.status();
-    if result.is_success() {
-        return Ok(());
+        return Ok(LocalAccessToken {
+            user_id: response["user_id"].clone(),
+            remote,
+            token_hash: response["token_hash"].clone(),
+            credential,
+        });
     }
-    Err(anyhow!("Bad auth token for {}", token.remote))
+    Err(anyhow!("Failed to fetch auth token"))
+}
+
+pub async fn is_authorized(token: &LocalAccessToken) -> Result<String, Error> {
+    let res = CLIENT
+        .get(format!("https://{}/api/auth", token.remote))
+        .bearer_auth(&token.token_hash)
+        .send()
+        .await;
+    match res {
+        Err(_) => {
+            return Err(anyhow!(
+                "Unexpected error occurred during authorization ({})",
+                token.remote
+            ));
+        }
+        Ok(res) => {
+            if res.status().is_success() {
+                let user_id = res.text().await?;
+                return Ok(user_id);
+            }
+            return Err(anyhow!("Bad auth token ({})", token.remote));
+        }
+    };
 }
 
 pub fn get_local_user() -> Result<String, Error> {

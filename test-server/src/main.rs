@@ -1,7 +1,11 @@
 use std::{collections::HashMap, sync::LazyLock};
 
 use argon2::{Argon2, PasswordVerifier};
-use axum::{Json, Router, http::StatusCode, routing::post};
+use axum::{
+    Json, Router,
+    http::{HeaderMap, StatusCode, header},
+    routing::{get, post},
+};
 use rec_core::utils::generate_id;
 
 static ID: LazyLock<String> = LazyLock::new(|| generate_id());
@@ -11,7 +15,7 @@ static ID2: LazyLock<String> = LazyLock::new(|| generate_id());
 async fn main() {
     let app = Router::new()
         .route("/api/login", post(login_handler))
-        .route("/api/auth", post(auth_handler));
+        .route("/api/auth", get(auth_handler));
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3010").await.unwrap();
 
@@ -34,7 +38,7 @@ async fn login_handler(
             .verify_password("asd123".to_string().as_bytes(), password_hash.as_str())
             .is_ok()
     {
-        json.insert("user_id".to_string(), "145ade62f122".to_string());
+        json.insert("user_id".to_string(), "14viewsogx22".to_string());
         json.insert("token_hash".to_string(), ID.to_string());
 
         return (StatusCode::OK, Json(json));
@@ -43,7 +47,7 @@ async fn login_handler(
             .verify_password("dsa321".to_string().as_bytes(), password_hash.as_str())
             .is_ok()
     {
-        json.insert("user_id".to_string(), "415ade62f122".to_string());
+        json.insert("user_id".to_string(), "415johndoe22".to_string());
         json.insert("token_hash".to_string(), ID2.to_string());
 
         return (StatusCode::OK, Json(json));
@@ -53,13 +57,16 @@ async fn login_handler(
 }
 
 #[axum::debug_handler]
-async fn auth_handler(Json(params): Json<HashMap<String, String>>) -> StatusCode {
-    let user_id = params["user_id"].clone();
-    let token_hash = params["token_hash"].clone();
-    if user_id == "145ade62f122" && token_hash == ID.to_string() {
-        return StatusCode::OK;
-    } else if user_id == "415ade62f122" && token_hash == ID2.to_string() {
-        return StatusCode::OK;
-    }
-    StatusCode::UNAUTHORIZED
+async fn auth_handler(headers: HeaderMap) -> Result<String, StatusCode> {
+    let token_hash = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+    if token_hash == ID.to_string() {
+        return Ok("14viewsogx22".into());
+    } else if token_hash == ID2.to_string() {
+        return Ok("415johndoe22".into());
+    };
+    Err(StatusCode::UNAUTHORIZED)
 }

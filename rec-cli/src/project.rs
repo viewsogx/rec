@@ -18,16 +18,14 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
     );
 
     let create_auth_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL);
-        CREATE UNIQUE INDEX IF NOT EXISTS idx_access_tokens_token_hash
-        ON access_tokens(token_hash);
+        r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL, UNIQUE(remote, credential))
         "#
     );
 
     if let Err(err) = db
         .execute_batch(&create_hash_table)
         .and_then(|_| db.execute(&create_save_table, []))
-        .and_then(|_| db.execute_batch(&create_auth_table))
+        .and_then(|_| db.execute(&create_auth_table, []))
     {
         eprintln!("Couldn't prepare local database:\n{}", err.to_string());
         return false;
