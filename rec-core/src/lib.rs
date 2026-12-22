@@ -246,7 +246,7 @@ pub fn diff(
 
             match fs::read(file_location) {
                 Ok(data) => {
-                    let decompressed = decompress(&data, saved_file_struct.size as usize)?;
+                    let decompressed = decompress(&data, saved_file_struct.size.parse::<usize>()?)?;
 
                     return Ok(diff_contents(&decompressed, &current_file));
                 }
@@ -403,7 +403,7 @@ pub fn load(
                 file_path
             ));
         };
-        let decompressed = decompress(&data, file.size as usize)?;
+        let decompressed = decompress(&data, file.size.parse::<usize>()?)?;
         if !fs::exists(&file_path)? {
             let parent = file_path.parent().unwrap();
             fs::create_dir_all(parent)?;

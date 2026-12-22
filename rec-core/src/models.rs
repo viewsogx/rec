@@ -69,7 +69,7 @@ pub struct FileHash {
     pub save_id: String,
     pub file_name: String,
     pub hash: String,
-    pub size: u32,
+    pub size: String,
 }
 
 #[derive(Debug)]
