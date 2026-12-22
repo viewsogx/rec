@@ -64,7 +64,6 @@ pub struct Config {
 
 #[derive(FromRow, Debug)]
 pub struct FileHash {
-    pub id: String,
     pub save_id: String,
     pub file_name: String,
     pub hash: String,

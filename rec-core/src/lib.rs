@@ -129,19 +129,13 @@ fn save_files(
         // INSERT NEW HASH
         let insert_query = format!(
             r#"INSERT INTO "hashes_{}"
-        (id, save_id, file_name, hash, size)
+        (save_id, file_name, hash, size)
         VALUES ( ?, ?, ?, ?, ?)"#,
             project.id.as_ref().unwrap()
         );
         db.execute(
             &insert_query,
-            params![
-                generate_id(),
-                save_id,
-                absolute_path,
-                file_hash,
-                file_size.to_string()
-            ],
+            params![save_id, absolute_path, file_hash, file_size.to_string()],
         )?;
     }
 
