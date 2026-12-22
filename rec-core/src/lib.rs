@@ -130,7 +130,7 @@ fn save_files(
         let insert_query = format!(
             r#"INSERT INTO "hashes_{}"
         (save_id, file_name, hash, size)
-        VALUES ( ?, ?, ?, ?, ?)"#,
+        VALUES (?, ?, ?, ?)"#,
             project.id.as_ref().unwrap()
         );
         db.execute(
@@ -246,8 +246,7 @@ pub fn diff(
 
             match fs::read(file_location) {
                 Ok(data) => {
-                    let size: usize = saved_file_struct.size.parse()?;
-                    let decompressed = decompress(&data, size)?;
+                    let decompressed = decompress(&data, saved_file_struct.size as usize)?;
 
                     return Ok(diff_contents(&decompressed, &current_file));
                 }
@@ -393,7 +392,6 @@ pub fn load(
         if project.ignores(&file_path).is_ok_and(|ignores| ignores) {
             continue;
         }
-        let size: usize = file.size.parse()?;
 
         let data_dir = DATA_DIR
             .join("objects")
@@ -405,7 +403,7 @@ pub fn load(
                 file_path
             ));
         };
-        let decompressed = decompress(&data, size)?;
+        let decompressed = decompress(&data, file.size as usize)?;
         if !fs::exists(&file_path)? {
             let parent = file_path.parent().unwrap();
             fs::create_dir_all(parent)?;

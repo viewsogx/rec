@@ -41,10 +41,11 @@ impl Project {
 
         for ignore in &self.ignore {
             builder.add(Glob::new(ignore)?);
-            builder.add(Glob::new(&format!("**/{}", ignore))?);
-            builder.add(Glob::new(&format!("{}/**", ignore))?);
+            builder.add(Glob::new(&format!("**/{ignore}"))?);
+            builder.add(Glob::new(&format!("{ignore}/**"))?);
         }
         builder.add(Glob::new("rec.toml")?);
+        builder.add(Glob::new("./rec.toml")?);
         let matcher = builder.build()?;
 
         self.matcher.set(matcher).unwrap();
@@ -64,10 +65,11 @@ pub struct Config {
 
 #[derive(FromRow, Debug)]
 pub struct FileHash {
+    pub id: u32,
     pub save_id: String,
     pub file_name: String,
     pub hash: String,
-    pub size: String,
+    pub size: u32,
 }
 
 #[derive(Debug)]
