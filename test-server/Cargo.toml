@@ -3,6 +3,8 @@ name = "test-server"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
+authors = ["viewsogx"]
+
 
 [package.metadata.wix]
 upgrade-guid = "EE436032-8FC5-45EB-AABC-DD2DD5EFA43A"
