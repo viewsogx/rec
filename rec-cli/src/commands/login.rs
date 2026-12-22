@@ -31,7 +31,7 @@ pub async fn login_command(args: &[String]) {
             };
             if !project.remotes.is_empty() {
                 for remote in &project.remotes {
-                    if check_local_token(&db, &remote).await.is_err() {
+                    if check_local_token(&db, &remote, &credential).await.is_err() {
                         match password_prompt(&remote) {
                             Err(err) => {
                                 eprintln!("{err}");

@@ -28,6 +28,7 @@ pub struct LocalAccessToken {
     pub user_id: String,
     pub remote: String,
     pub token_hash: String,
+    pub credential: String,
 }
 
 impl Project {

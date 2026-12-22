@@ -50,38 +50,53 @@ pub async fn get_remote_auth_token(
             user_id: response["user_id"].clone(),
             remote,
             token_hash: response["token_hash"].clone(),
+            credential,
         });
     }
     Err(anyhow!("Failed to fetch auth token"))
 }
 
 pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
-    let query = "INSERT INTO access_tokens (user_id, remote, token_hash)
-    VALUES (?, ?, ?)
+    let query = "INSERT INTO access_tokens (user_id, remote, token_hash, credential)
+    VALUES (?, ?, ?, ?)
     ON CONFLICT(remote) DO UPDATE SET
         user_id = excluded.user_id,
-        token_hash = excluded.token_hash";
+        token_hash = excluded.token_hash
+        credential = excluded.credential
+        ";
     let LocalAccessToken {
         user_id,
         remote,
         token_hash,
+        credential,
     } = auth_token;
-    db.execute(query, params![user_id, remote, token_hash])?;
+    db.execute(query, params![user_id, remote, token_hash, credential])?;
     Ok(())
 }
 
-pub fn get_local_access_token(db: &Connection, remote: &String) -> Result<LocalAccessToken, Error> {
-    let query = "SELECT * FROM access_tokens WHERE remote = ?";
-    let token = db.query_row(query, params![remote], LocalAccessToken::try_from_row)?;
+pub fn get_local_access_token(
+    db: &Connection,
+    remote: &String,
+    credential: &Credential,
+) -> Result<LocalAccessToken, Error> {
+    let credential = match credential {
+        Email(c) | Username(c) => c,
+    };
+    let query = "SELECT * FROM access_tokens WHERE remote = ? AND credential = ?";
+    let token = db.query_row(
+        query,
+        params![remote, credential],
+        LocalAccessToken::try_from_row,
+    )?;
     Ok(token)
 }
 
 pub async fn check_local_token(
     db: &Connection,
     remote: &String,
+    credential: &Credential,
 ) -> Result<(), Error> {
-  
-    let token = get_local_access_token(db, remote)?;
+    let token = get_local_access_token(db, remote, credential)?;
     is_authorized(&token).await?;
     Ok(())
 }
