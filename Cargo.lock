@@ -1424,7 +1424,7 @@ dependencies = [
 
 [[package]]
 name = "rec-cli"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1442,7 +1442,7 @@ dependencies = [
 
 [[package]]
 name = "rec-core"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2038,7 +2038,7 @@ dependencies = [
 
 [[package]]
 name = "test-server"
-version = "0.0.6"
+version = "0.0.7"
 dependencies = [
  "argon2",
  "axum",

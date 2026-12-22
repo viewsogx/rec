@@ -29,11 +29,10 @@ is designed around a small command set. The local snapshot workflow (`init`, `sa
 and remote sync are not implemented yet.
 
 > [!NOTE]
-> **Project status: early development.** Local snapshots, status comparison, line diffs, and cleanup
-> are implemented, but rec is not yet a replacement for Git. Commands shown in `rec`'s help output that
-> do not dispatch to an implementation (such as `branch`, `merge`, `login`, `push`, and `sync`) are
-> planned features. All restore and file-system operations should be used carefully: see
-> [Limitations](#limitations).
+> **Project status: early development.** Local snapshots, status comparison, line diffs, cleanup,
+> restore, revert, and the built-in help screen are implemented. Authentication has partial local and
+> remote-token support; branches, merging, sync, update, and release currently have no usable implementation.
+> All restore and file-system operations should be used carefully: see [Limitations](#limitations).
 
 ## Contents
 
@@ -148,17 +147,20 @@ a faithful snapshot of the pre-load state.
 | `rec status`         | `rec ss` | **Available** | Compare the working directory with the last save           |
 | `rec diff <file>`    | `rec d`  | **Available** | Show line changes between a working file and the last save |
 | `rec clean`          | `rec gc` | **Available** | Remove orphaned database rows and project blobs            |
-| `rec branch`         | `rec b`  | Planned       | List, create, or switch branches                           |
-| `rec merge`          | `rec m`  | Planned       | Merge another branch into the current one                  |
-| `rec login`          | `rec lg` | Planned       | Authenticate with a RecBase remote                         |
-| `rec push`           | `rec p`  | Planned       | Upload missing objects to a remote                         |
-| `rec sync`           | `rec sy` | Planned       | Clone a remote project or pull its latest changes          |
+| `rec revert`         | `rec rev`| **Available** | Restore the most recent non-generated save                 |
+| `rec help`           | `rec h`  | **Available** | Print the built-in command reference                       |
+| `rec login`          | `rec lg` | Partial       | Validate credentials and store a local/remote auth token   |
+| `rec branch`         | `rec b`  | Not implemented | Reserved command name; currently panics                     |
+| `rec merge`          | `rec m`  | Not implemented | Reserved command name; currently panics                     |
+| `rec sync`           | `rec sy` | Not implemented | Reserved command name; currently panics                     |
+| `rec update`         | `rec up` | Not implemented | Reserved command name; currently panics                     |
+| `rec release`        | `rec rel`| Not implemented | Reserved command name; currently panics                     |
 
 > [!IMPORTANT]
-> There is no `log` command. History is shown with `rec list` (or `rec ls`).
-> `rec` with no arguments lists both implemented commands and entries for planned commands.
-> `branch`, `merge`, `login`, `push`, `sync`, `update`, `release`, and `clone` are not dispatchable
-> implementations (where no alias or behavior is listed above).
+> There is no `log` or `push` command. History is shown with `rec list` (or `rec ls`).
+> `rec` with no arguments prints the built-in command reference. `branch`, `merge`, `sync`, `update`,
+> and `release` are dispatchable names but currently contain `todo!` implementations and will panic.
+> `login` is partially implemented; `revert` restores the latest ordinary save without restoring by ID.
 
 ### Common workflows
 
@@ -190,6 +192,15 @@ rec list 20
 rec load <save-id>
 ```
 
+To restore the most recent ordinary save, including all files and deletions represented by that save:
+
+```bash
+rec revert
+```
+
+`revert` is implemented in the core and CLI. It loads the newest save whose `generated` flag is false,
+so generated load snapshots are not selected by default. It does not provide a transaction or rollback yet.
+
 #### Keep build output out of snapshots
 
 Add file or directory names to the `ignore` list in `rec.toml`:
@@ -198,9 +209,9 @@ Add file or directory names to the `ignore` list in `rec.toml`:
 [config]
 name = "my-project"
 ignore = ["target", ".git", "node_modules", "*.md"]
-remote = "https://recbase.live/[username]"
+remotes = ["recbase.live"]
 branch = "main"
-id = "9ccc861b11"
+id = "9ccc861b1132"
 ```
 
 `ignore` entries are compiled as glob patterns and also matched recursively with `**/` and `/**`
@@ -257,22 +268,22 @@ Every rec project is identified by a `rec.toml` file in its root:
 [config]
 name = "some-project"
 ignore = ["target", ".gitignore", ".git"]
-remote = "https://recbase.live/[username]"
+remotes = ["recbase.live"]
 branch = "main"
-id = "9ccc861b11"
+id = "9ccc861b1132"
 ```
 
 | Key      | Type              | Description                                                                      |
 | -------- | ----------------- | -------------------------------------------------------------------------------- |
 | `name`   | string            | Human-readable project name, shown by `rec list`                                 |
 | `ignore` | array of strings  | Glob patterns excluded from snapshots; `rec.toml` is always excluded             |
-| `remote` | string            | Remote project URL used by the planned sync commands                             |
-| `branch` | string            | Active branch name recorded with each save                                       |
-| `id`     | string (optional) | Ten-character hexadecimal project ID used to namespace database tables and blobs |
+| `remotes` | array of strings | Remote hosts used by authentication and the planned sync workflow                 |
+| `branch`  | string           | Active branch name recorded with each save                                       |
+| `id`      | string (optional)| Twelve-character hexadecimal project ID used to namespace database tables and blobs |
 
 `rec init` generates the project name from the current directory and assigns a random project ID.
-If `id` is missing when a command runs, rec generates one and appends it to `rec.toml`. The `remote`
-value is a placeholder until remote support is implemented.
+If `id` is missing when a command runs, rec generates one and appends it to `rec.toml`. The default
+`recbase.live` remote is a placeholder host until the sync protocol is implemented.
 
 > [!WARNING]
 > `rec.toml` is part of the working directory, so it is included in snapshots unless you add it to
@@ -377,8 +388,8 @@ rec is a working prototype, not a finished version control system. Current limit
   loading too.
 - **No encryption at rest.** The local SQLite database and object store are protected only by
   filesystem permissions.
-- **No automated test suite.** There are currently no Rust unit or integration tests in the repository;
-  behavior is verified through manual rebuild and command tests.
+- **No automated test suite.** There are currently no Rust unit or integration test modules in the
+  repository. Behavior is verified through manual rebuild and command tests.
 - **CLI errors do not set useful exit codes.** Many validation and runtime errors print a message but
   leave the process at its default successful exit status.
 - **Symlinks and junctions are not safely handled.** Path canonicalization may follow loops or escape
