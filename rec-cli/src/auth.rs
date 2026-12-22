@@ -59,9 +59,9 @@ pub async fn get_remote_auth_token(
 pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
     let query = "INSERT INTO access_tokens (user_id, remote, token_hash, credential)
     VALUES (?, ?, ?, ?)
-    ON CONFLICT(remote) DO UPDATE SET
+    ON CONFLICT(token_hash) DO UPDATE SET
         user_id = excluded.user_id,
-        token_hash = excluded.token_hash
+        remote = excluded.remote,
         credential = excluded.credential
         ";
     let LocalAccessToken {
