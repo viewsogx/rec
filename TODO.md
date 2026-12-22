@@ -1,18 +1,33 @@
 # Full re-test report — rec HEAD f91eadb
 
 - Date: 2026-12-15
-- HEAD: `f91eadb` — cleanup: scen 3 done; save: error handling + cleanup on save
-- Binary rebuilt: `D:\code\rec\target\release\rec.exe`
-- Platform: Windows, PowerShell 5.1
-- App data backed up/restored: `%APPDATA%\.rec`
+- Verification update: 2026-12-22 against HEAD `c876211`
+
+## Verification status against HEAD c876211
+
+- [x] **Fresh-project save fixed.** `rec init` followed by `rec save` now succeeds.
+- [x] **Missing saved-file load fixed.** A deleted saved file is recreated and extra untracked files are deleted.
+- [x] **Readonly load fixed for preflight.** Loading now aborts with `Fatal error: Read-only file can't be restored` instead of silently continuing.
+- [x] **Self-junction loop fixed.** A junction pointing back to the project no longer crashes or recurses; it is skipped during save.
+- [x] **Copied-project load fixed in relative-path test.** The target directory received `copied.txt` content from the source snapshot, rather than writing only to the original absolute path.
+- [x] **Orphan GC passes.** `rec clean/gc` removed orphan hash rows and orphan blobs.
+- [ ] **Diff plain-path mismatch remains.** `rec diff a.txt` returned `Query returned no rows`, while `rec diff ./a.txt` showed the actual diff. Absolute paths also failed. This is a stored `./file` vs input `file` normalization mismatch.
+- [ ] **Corrupt blob false-negative remains.** `rec diff ./a.txt` reported `No changes` before reading a corrupt blob; `rec load` printed `Src size is incorrect` and exited 0.
+- [ ] **Large files are omitted from snapshots and cannot be restored.** A file over 2.1 GB is skipped and is not represented by a hash row. An existing copy is preserved by `delete_not_saved` (which skips >2.1 GB files), but a missing large file cannot be reconstructed by load.
+- [ ] **External symlink/junction containment is unverified and unsafe-looking.** The external-junction test caused `rec save` to hang/scan too long. Stop/skip external junctions based on canonicalized containment before traversing.
+- [ ] **All CLI errors do not exit nonzero.** Bad load id and readonly/diff/load failures still returned exit 0. `merge` now panics with exit 101 instead of returning a planned-command error.
+- [ ] **Oversized-file behavior remains incomplete.** The save limit omits large files from snapshot rows, and load preserves an existing >2.1 GB file but cannot restore a missing one. Provide explicit skipped-file metadata and a clear warning.
+- [ ] **Directory/file conflicts remain.** Saved file vs directory conflict returns access denied and leaves exit 0; no preflight conflict validation or rollback.
+- [ ] **Several commands panic with TODO-style implementations.** `branch`, `merge`, `sync`, `release`, and `update` exited 101 via panics; `login` and `clone` remain incomplete/specialized, and `push` is currently no-op/unknown depending dispatcher.
+
 
 ## Critical
 
 - [x] **Fresh-project save fails.** After `rec init` in a completely fresh project, `rec save` fails with `The system cannot find the path specified. (os error 3)`. Cause: `save()` calls `clean()` before `save_files()` creates `%APPDATA%\.rec\data\<project-id>`. Pre-create the blob dir or make `clean()` handle missing/nonexistent project blob dirs as empty.
-- [ ] **Junction loop crashes with stack overflow.** `rec save` on a project containing a junction back to itself printed `thread 'main' ... has overflowed its stack` instead of rejecting or skipping the cycle. It should reject symlinks/junctions or use cycle detection and a nonzero error.
+- [x] **Self-junction loop no longer crashes.** The project-junction test saved successfully; symlinks are skipped by `save_files`. External/outside containment still needs verification.
 - [x] **Load can perform partial restores before failing.** Loading a snapshot while a saved file is missing produced `os error 2`, restored `a.txt` first, left `extra.txt` behind, and did not create the expected undo save. Root cause is `project.ignores(file_path)?` calling `normalize_path()` with `canonicalize()` on every saved path, so every missing or unreadable path aborts traversal.
-- [x] **Load is unsafe against readonly files.** Loading into a read-only file returns `Access is denied. (os error 5)`, leaves the target unchanged, and CLI exits 0. A readonly restore should use an atomic temp file or clear read-only with permission fallback, then restore file mode.
-- [x] **Copied/moved project load writes into the original absolute path.** A project copied to another directory with the same `rec.toml` id can delete the target file and restore the source absolute path, leaving the target unchanged. Snapshot paths must be project-relative and/or move/copy should rebind project IDs.
+- [x] **Readonly load has explicit preflight.** Loading now aborts with `Fatal error: Read-only file can't be restored` before writing. The CLI still reports exit 0, so this item remains only partially fixed.
+- [x] **Relative copy/move behavior verified.** The copied-project test restored `copied.txt` into the target directory; no original-source write was observed.
 
 ## High
 
@@ -29,7 +44,7 @@
 - [ ] **Status works but binary line counts are simplistic.** It reports `+1/-0` and generic binary differences rather than byte-level/diff metadata.
 - [ ] **Save duplicate check prevents only exact no-change saves.** `status()` is called before save, but status/diff failures can return “No files changed” ambiguously or abort the save.
 - [ ] **Ignore/restore behavior for missing paths is inconsistent.** Missing ignored/snapshot paths trigger canonicalize failures instead of being skipped or restored correctly.
-- [ ] **Large-file threshold can leave blobs partially committed.** A 2.2 GB sparse file is skipped and load preserves it, but if it was previously saved in older versions it could be deleted or not restored consistently.
+- [ ] **Large-file threshold omits data.** A 2.2 GB sparse file is not hashed or stored. Load preserves an existing copy but cannot restore one that is missing.
 - [ ] **SQL is table-name/save-id interpolated.** Save IDs are validated in load for CLI, but `load()` itself accepts arbitrary save_id and interpolates it into SQL; project IDs are also interpolated. Use parameterized queries where possible and validate project IDs centrally.
 - [ ] **No database locking test.** Concurrent `rec save/list/load/clean` processes can race table writes, blob writes, and GC; no lock protocol was added.
 - [ ] **Root `rec.toml` and ignored files.** Root config is always saved and restored, while ignore rules should not let a local config hide project identity. Nested `rec.toml` is saved/restored where not ignored.
@@ -39,7 +54,7 @@
 
 - [x] **Timestamp fixed-width display can overflow branch column** for long branch names. Branch column is only visual width 6; long branches push comment right but do not truncate. It should have a fixed format or dynamic header widths.
 - [ ] **Unknown/planned commands stay unknown.** `merge`, `log`, `login`, `push`, `sync`, `clone`, `branch` have no implementation. `help`/`h`/`--help` work.
-- [ ] **Wrong argument counts for load/clean/some commands print misleading text.** `clean_command()` says `Wrong number ... rec load` instead of `rec clean`.
+- [ ] **Wrong argument counts should be checked.** Verify `clean_command` and other command modules print their own command name and required argument count; do not assume this is wrong until each module is inspected.
 - [ ] **Comment truncation and Unicode.** A 19 ASCII + `é` comment tests fine, fixed-width display no panic. Exact comment length threshold is still character vs byte mixed (`save.comment.len()` checks bytes while `chars().take` prints chars).
 - [ ] **Invalid glob exits 0.** Glob parse errors are clear but should be nonzero.
 
@@ -50,7 +65,7 @@
 - RFC3339 UTC timestamp formatting in `rec ls/list`.
 - UTF-8 save comments no longer panic.
 - Binary diff reports “Binary file changed.”
-- 2.2 GB sparse file: save reports skip and load preserves existing file; not written into snapshot.
+- 2.2 GB sparse file: existing file is omitted from snapshot/hash rows and preserved by load's >2.1 GB safeguard; it cannot be restored if missing.
 - UNC path save/load: stored `//localhost/D$/...` and restored successfully.
 - `clean()` Scenario 1: hash row for nonexistent save is removed.
 - `clean()` Scenario 2: hash row with missing blob is removed.
@@ -61,17 +76,17 @@
 
 ## TODO order — recommended
 
-1. Fix fresh-project save by making `clean()` handle nonexistent project blob dir or moving `clean()` after blob-dir creation.
-2. Add load preflight: canonicalize parent paths without canonicalizing missing targets; validate every blob and zstd size before changing any working-tree file.
-3. Implement atomic load: validate, restore to temp files, then rename; detect file/dir conflicts first; preserve readonly mode and permissions; rollback on failure.
-4. Change undo-save semantics to snapshot pre-load state before writes, or remove undo save until it is implemented correctly.
-5. Fix copy/move project behavior with project-relative stored paths, or rebind project ID before load in copied projects.
-6. Reject junction/symlink loops and escape-to-outside paths; use `canonicalize` + relative containment checks.
-7. Add nonzero exit codes for every error path and a consistent `anyhow`/CLI error result.
-8. Make save transactional: database transaction around hash/save rows, and staged blob writes with cleanup of only blobs created by that save.
-9. Make corrupt blob detection explicit in `diff`/load; validate zstd decompression and size.
-10. Add GC locking/concurrency protection and output counts/bytes; run `clean` only after save/history operations succeed.
-11. Add GC tests for concurrent writes, orphan rows, missing blobs, corrupt referenced blobs, and cross-project shared blobs.
+1. Add load preflight: validate every blob and zstd size before changing any working-tree file; handle missing targets explicitly.
+2. Implement atomic load: restore to temp files, then rename; detect file/directory conflicts first; preserve readonly mode and permissions; rollback on failure.
+3. Change undo-save semantics to snapshot pre-load state before writes, or remove undo save until it is implemented correctly.
+4. Reject symlinks/junctions that escape the project; use canonicalized containment checks. Retain the self-junction skip but verify external links.
+5. Add nonzero exit codes for every error path and a consistent `anyhow`/CLI error result.
+6. Make save transactional: database transaction around hash/save rows, staged blob writes, and cleanup of only blobs created by that save.
+7. Make corrupt blob detection explicit in `diff`/load; validate zstd decompression and size.
+8. Define oversized-file behavior: warn explicitly, optionally store or reference metadata, and never imply that a large file was snapshotted.
+9. Add GC locking/concurrency protection and output counts/bytes; run `clean` only after save/history operations succeed.
+10. Add GC tests for concurrent writes, orphan rows, missing blobs, corrupt referenced blobs, and project isolation.
+11. Fix `diff a.txt` vs `diff ./a.txt` path normalization and absolute-path mismatch.
 12. Remove or fix the timestamp branch-width issue for very long branch names.
-13. Replace save/load SQL formatting with parameter binding and centralized hex ID/project ID validation.
-14. Fix clean/help argument text and implement or clearly mark planned commands.
+13. Replace save/load SQL formatting with parameter binding and centralized 12-character hex ID validation.
+14. Implement or clearly mark planned commands and remove `todo!` panics (`branch`, `merge`, `sync`, `release`, `update`).
