@@ -35,7 +35,7 @@ pub async fn login_command(args: &[String]) {
                 eprintln!("{err}");
                 return;
             };
-            match &alias {
+            match alias {
                 Email(email) => {
                     eprintln!(
                         "Successfully set local alias with email: {}",
@@ -51,11 +51,11 @@ pub async fn login_command(args: &[String]) {
             }
             if !project.remotes.is_empty() {
                 for remote in &project.remotes {
-                    if check_local_token(&db, &remote, &alias).await.is_err() {
-                        let Ok(credential) = credential_prompt(remote) else {
-                            eprintln!("Invalid credential!");
-                            return;
-                        };
+                    let Ok(credential) = credential_prompt(remote) else {
+                        eprintln!("Invalid credential!");
+                        return;
+                    };
+                    if check_local_token(&db, &remote, &credential).await.is_err() {
                         let Ok(password_hash) = password_prompt(remote) else {
                             eprintln!("Invalid password!");
                             return;
@@ -78,6 +78,7 @@ pub async fn login_command(args: &[String]) {
                         }
                         spinner.success("");
                     }
+                    println!("Successfully logged in to all {}", "remotes.".yellow())
                 }
             }
         }
