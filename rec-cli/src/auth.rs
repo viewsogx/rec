@@ -38,20 +38,49 @@ pub fn credential_prompt(remote_name: &str) -> Result<Credential, Error> {
     Ok(validate_credential(&credential)?)
 }
 
-pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
-    let query = "INSERT INTO access_tokens (user_id, remote, token_hash, credential)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(remote, credential) DO UPDATE SET
-        user_id = excluded.user_id,
-        token_hash = excluded.token_hash
-        ";
+pub fn save_auth_token(db: &mut Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
+    let tx = db.transaction()?;
     let LocalAccessToken {
         user_id,
         remote,
         token_hash,
         credential,
     } = auth_token;
-    db.execute(query, params![user_id, remote, token_hash, credential])?;
+    let set_all_inactive = "UPDATE access_tokens SET active = 0 WHERE remote = ?;";
+    let query = "INSERT INTO access_tokens (user_id, remote, token_hash, credential, active)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(remote, credential) DO UPDATE SET
+        user_id = excluded.user_id,
+        token_hash = excluded.token_hash;
+        ";
+    tx.execute(set_all_inactive, params![remote])?;
+    tx.execute(
+        query,
+        params![user_id, remote, token_hash, credential, true],
+    )?;
+
+    tx.commit()?;
+    Ok(())
+}
+
+pub fn set_active_access_token(
+    db: &mut Connection,
+    remote: &String,
+    credential: &Credential,
+) -> Result<(), Error> {
+    let tx = db.transaction()?;
+    let credential = match credential {
+        Email(c) | Username(c) => c,
+    };
+
+    let set_all_inactive = "UPDATE access_tokens SET active = 0 WHERE remote = ?;";
+    let query = "UPDATE access_tokens SET active = 1 WHERE remote = ? AND credential = ?";
+
+    tx.execute(set_all_inactive, [remote])?;
+    tx.execute(query, [remote, credential])?;
+
+    tx.commit()?;
+
     Ok(())
 }
 

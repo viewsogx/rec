@@ -6,6 +6,7 @@ use spinoff::{Color, Spinner, spinners};
 
 use crate::auth::{
     check_local_token, credential_prompt, get_remote_auth_token, password_prompt, save_auth_token,
+    set_active_access_token,
 };
 use crate::project::open_project;
 
@@ -28,7 +29,7 @@ pub async fn login_command(args: &[String]) {
             return;
         }
         Ok(alias) => {
-            let Some((db, project)) = open_project() else {
+            let Some((mut db, project)) = open_project() else {
                 return;
             };
             if let Err(err) = set_local_user(&alias) {
@@ -70,13 +71,17 @@ pub async fn login_command(args: &[String]) {
                             spinner.fail(&format!("Failed to login to remote: {remote}"));
                             return;
                         };
-                        if let Err(err) = save_auth_token(&db, auth_token) {
+                        if let Err(err) = save_auth_token(&mut db, auth_token) {
                             spinner.fail(&format!(
                                 "Failed to save auth token for remote: {remote} ({err})"
                             ));
                             return;
                         }
                         spinner.success("");
+                    }
+                    if let Err(err) = set_active_access_token(&mut db, remote, &credential) {
+                        eprintln!("{err}");
+                        return;
                     }
                     println!("Successfully logged in to all {}", "remotes.".yellow())
                 }

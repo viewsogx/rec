@@ -9,6 +9,7 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
     let project_id = project.id.as_ref().unwrap();
     let create_hash_table = format!(
         r#"CREATE TABLE IF NOT EXISTS "hashes_{project_id}" (id INTEGER PRIMARY KEY AUTOINCREMENT, save_id TEXT NOT NULL, file_name TEXT NOT NULL, hash TEXT NOT NULL, size TEXT NOT NULL);
+
         CREATE INDEX IF NOT EXISTS "idx_hashes_{project_id}"
         ON "hashes_{project_id}"(hash);
         "#
@@ -18,13 +19,18 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
     );
 
     let create_auth_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL, UNIQUE(remote, credential))"#
+        r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, UNIQUE(remote, credential));
+
+        CREATE UNIQUE INDEX IF NOT EXISTS one_active_remote
+        ON access_tokens(remote)
+        WHERE active = 1;
+        "#
     );
 
     if let Err(err) = db
         .execute_batch(&create_hash_table)
         .and_then(|_| db.execute(&create_save_table, []))
-        .and_then(|_| db.execute(&create_auth_table, []))
+        .and_then(|_| db.execute_batch(&create_auth_table))
     {
         eprintln!("Couldn't prepare local database:\n{}", err.to_string());
         return false;
