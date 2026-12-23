@@ -83,8 +83,8 @@ pub async fn login_command(args: &[String]) {
                         eprintln!("{err}");
                         return;
                     }
-                    println!("Successfully logged in to all {}", "remotes.".yellow())
                 }
+                println!("Successfully logged in to all {}", "remotes.".yellow())
             }
         }
     }
