@@ -11,7 +11,7 @@ use rec_core::{
 use reqwest::Client;
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
-use std::{collections::HashMap, fs, sync::LazyLock, time::Duration};
+use std::{collections::HashMap, fs, io::Write, sync::LazyLock, time::Duration};
 
 static CLIENT: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
@@ -32,10 +32,13 @@ pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
 }
 
 pub fn credential_prompt(remote_name: &str) -> Result<Credential, Error> {
-    let prompt = format!("Type credential for remote ({remote_name}): ");
-    // TODO: ask for cred normally (dont hide it)
-    let credential = rpassword::prompt_password(prompt)?;
-    Ok(validate_credential(&credential)?)
+    print!("Type credential for remote ({remote_name}): ");
+    std::io::stdout().flush().unwrap();
+
+    let mut credential = String::new();
+    std::io::stdin().read_line(&mut credential).unwrap();
+
+    Ok(validate_credential(&credential.trim().to_string())?)
 }
 
 pub fn save_auth_token(db: &mut Connection, auth_token: LocalAccessToken) -> Result<(), Error> {

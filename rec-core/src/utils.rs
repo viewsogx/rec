@@ -45,7 +45,7 @@ pub fn validate_credential(input: &String) -> Result<Credential, Error> {
         if !valid_username {
             return Err(anyhow!("Invalid username!"));
         }
-        return Ok(Username(input));
+        return Ok(Username(input.trim().to_string()));
     }
 
     // EMAIL
@@ -59,7 +59,7 @@ pub fn validate_credential(input: &String) -> Result<Credential, Error> {
     if !valid_email {
         return Err(anyhow!("Invalid email!"));
     }
-    Ok(Email(input))
+    Ok(Email(input.trim().to_string()))
 }
 
 pub fn get_timestamp() -> i64 {
