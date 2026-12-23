@@ -25,7 +25,7 @@ pub fn set_local_user(credential: &Credential) -> Result<(), Error> {
     let credential = match credential {
         Email(c) | Username(c) => c,
     };
-    fs::write(DATA_DIR.join("USER"), credential)?;
+    fs::write(DATA_DIR.join("ALIAS"), credential)?;
     Ok(())
 }
 

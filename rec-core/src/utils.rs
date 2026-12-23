@@ -20,11 +20,11 @@ pub fn validate_id(id: &String) -> bool {
     id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-pub fn validate_password(password: &String) -> bool {
+pub fn validate_password(password: &String) -> Result<(), Error> {
     if password.chars().any(|c| c.is_whitespace() || !c.is_ascii()) || password.len() > 32 {
-        return false;
+        return Err(anyhow!("Invalid password!"));
     }
-    true
+    Ok(())
 }
 
 /// Upon providing a string, it checks if it's a username or an email, validates it accordingly and returns the corresponding enum: Credential(Email | Username)
@@ -43,7 +43,7 @@ pub fn validate_credential(input: &String) -> Result<Credential, Error> {
                 .iter()
                 .all(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-');
         if !valid_username {
-            return Err(anyhow!("Invalid username."));
+            return Err(anyhow!("Invalid username!"));
         }
         return Ok(Username(input));
     }
@@ -57,7 +57,7 @@ pub fn validate_credential(input: &String) -> Result<Credential, Error> {
         && !domain.ends_with('.')
         && !input.chars().any(char::is_whitespace);
     if !valid_email {
-        return Err(anyhow!("Invalid email."));
+        return Err(anyhow!("Invalid email!"));
     }
     Ok(Email(input))
 }

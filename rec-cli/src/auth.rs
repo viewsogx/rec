@@ -6,7 +6,7 @@ use rec_core::{
         Credential::{self, Email, Username},
         LocalAccessToken,
     },
-    utils::validate_password,
+    utils::{validate_credential, validate_password},
 };
 use reqwest::Client;
 use rusqlite::{Connection, params};
@@ -25,12 +25,17 @@ static CLIENT: LazyLock<Client> = LazyLock::new(|| {
 pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
     let prompt = format!("Type password for remote ({remote_name}): ");
     let password = rpassword::prompt_password(prompt)?;
-    if !validate_password(&password) {
-        return Err(anyhow!("Invalid password!"));
-    }
+    validate_password(&password)?;
     Ok(Argon2::default()
         .hash_password(password.as_bytes())?
         .to_string())
+}
+
+pub fn credential_prompt(remote_name: &str) -> Result<Credential, Error> {
+    let prompt = format!("Type credential for remote ({remote_name}): ");
+    // TODO: ask for cred normally (dont hide it)
+    let credential = rpassword::prompt_password(prompt)?;
+    Ok(validate_credential(&credential)?)
 }
 
 pub fn save_auth_token(db: &Connection, auth_token: LocalAccessToken) -> Result<(), Error> {
@@ -132,5 +137,5 @@ pub async fn is_authorized(token: &LocalAccessToken) -> Result<String, Error> {
 }
 
 pub fn get_local_user() -> Result<String, Error> {
-    Ok(fs::read_to_string(DATA_DIR.join("USER"))?)
+    Ok(fs::read_to_string(DATA_DIR.join("ALIAS"))?)
 }
