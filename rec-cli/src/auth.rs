@@ -2,10 +2,7 @@ use anyhow::{Error, anyhow};
 use argon2::{Argon2, PasswordHasher};
 use rec_core::{
     DATA_DIR,
-    models::{
-        Credential::{self, Email, Username},
-        LocalAccessToken,
-    },
+    models::{Credential, LocalAccessToken},
     utils::{validate_credential, validate_password},
 };
 use reqwest::Client;
@@ -72,15 +69,12 @@ pub fn set_active_access_token(
     credential: &Credential,
 ) -> Result<(), Error> {
     let tx = db.transaction()?;
-    let credential = match credential {
-        Email(c) | Username(c) => c,
-    };
 
     let set_all_inactive = "UPDATE access_tokens SET active = 0 WHERE remote = ?;";
     let query = "UPDATE access_tokens SET active = 1 WHERE remote = ? AND credential = ?";
 
-    tx.execute(set_all_inactive, [remote])?;
-    tx.execute(query, [remote, credential])?;
+    tx.execute(set_all_inactive, params![remote])?;
+    tx.execute(query, params![remote, credential.to_string()])?;
 
     tx.commit()?;
 
@@ -92,13 +86,10 @@ pub fn get_local_access_token(
     remote: &String,
     credential: &Credential,
 ) -> Result<LocalAccessToken, Error> {
-    let credential = match credential {
-        Email(c) | Username(c) => c,
-    };
     let query = "SELECT * FROM access_tokens WHERE remote = ? AND credential = ?";
     let token = db.query_row(
         query,
-        params![remote, credential],
+        params![remote, credential.to_string()],
         LocalAccessToken::try_from_row,
     )?;
     Ok(token)
@@ -119,9 +110,7 @@ pub async fn get_remote_auth_token(
     credential: &Credential,
     password_hash: String,
 ) -> Result<LocalAccessToken, Error> {
-    let credential = match credential {
-        Email(c) | Username(c) => c.to_string(),
-    };
+    let credential = credential.to_string();
     let mut map = HashMap::new();
     map.insert("credential", &credential);
     map.insert("password_hash", &password_hash);

@@ -4,7 +4,10 @@ use rusqlite_from_row::FromRow;
 use serde::{Deserialize, Serialize};
 use std::{path::Path, sync::OnceLock};
 
-use crate::utils::normalize_path;
+use crate::{
+    models::Credential::{Email, Username},
+    utils::normalize_path,
+};
 
 #[derive(Debug, Serialize, Deserialize, Default)]
 pub struct Project {
@@ -21,6 +24,14 @@ pub struct Project {
 pub enum Credential {
     Email(String),
     Username(String),
+}
+
+impl Credential {
+    pub fn to_string(&self) -> String {
+        match self {
+            Email(c) | Username(c) => c.to_string(),
+        }
+    }
 }
 
 #[derive(FromRow)]

@@ -13,8 +13,9 @@ use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
-use crate::models::Credential::{self, Email, Username};
+use crate::models::Credential;
 use crate::{models::ChangedFile, utils::normalize_path};
+
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
     dirs::data_dir()
         .expect("Could not determine data directory")
@@ -22,10 +23,7 @@ pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
 });
 
 pub fn set_local_user(credential: &Credential) -> Result<(), Error> {
-    let credential = match credential {
-        Email(c) | Username(c) => c,
-    };
-    fs::write(DATA_DIR.join("ALIAS"), credential)?;
+    fs::write(DATA_DIR.join("ALIAS"), credential.to_string())?;
     Ok(())
 }
 
