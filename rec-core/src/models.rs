@@ -21,6 +21,12 @@ pub struct Project {
     pub matcher: OnceLock<GlobSet>,
 }
 
+pub struct CleanReport {
+    pub deleted_hash_entries: usize,
+    pub deleted_hash_files: usize,
+    pub freed_bytes: u64,
+}
+
 pub enum Credential {
     Email(String),
     Username(String),

@@ -13,7 +13,7 @@ use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
-use crate::models::Credential;
+use crate::models::{CleanReport, Credential};
 use crate::{models::ChangedFile, utils::normalize_path};
 
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
@@ -469,7 +469,7 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
     Ok(saves)
 }
 
-pub fn clean(db: &Connection, project: &Project) -> Result<(usize, usize, u64), Error> {
+pub fn clean(db: &Connection, project: &Project) -> Result<CleanReport, Error> {
     let project_id = project.id.as_ref().unwrap();
     let dir = &DATA_DIR.join("objects").join(project_id);
     fs::create_dir_all(dir)?;
@@ -501,7 +501,7 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(usize, usize, u64), 
         db.execute(&query, rusqlite::params_from_iter(hash_file_names.iter()))?;
 
     let mut deleted_hash_files = 0;
-    let mut gained_storage = 0;
+    let mut freed_bytes = 0;
 
     // SCENARIO 3: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
     let query = format!(r#"SELECT hash FROM "hashes_{}""#, project_id);
@@ -513,11 +513,15 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(usize, usize, u64), 
 
     for hash in hash_file_names {
         if !referenced_hashes.contains(&hash) {
-            gained_storage += fs::metadata(dir.join(&hash))?.len();
+            freed_bytes += fs::metadata(dir.join(&hash))?.len();
             deleted_hash_files += 1;
             fs::remove_file(dir.join(hash))?;
         }
     }
 
-    Ok((deleted_hash_entries, deleted_hash_files, gained_storage))
+    Ok(CleanReport {
+        deleted_hash_entries,
+        deleted_hash_files,
+        freed_bytes,
+    })
 }
