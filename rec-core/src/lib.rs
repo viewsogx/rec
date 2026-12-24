@@ -3,7 +3,7 @@ pub mod utils;
 
 use anyhow::{Error, anyhow};
 use models::{ChangedLine, Config, FileHash, Project, Save, ShortFile};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, Transaction, params};
 use rusqlite_from_row::FromRow;
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -30,7 +30,7 @@ pub fn set_local_user(credential: &Credential) -> Result<(), Error> {
 /// Saves the current working directory and returns the files that were too
 /// large to be stored.
 pub fn save(
-    db: &Connection,
+    db: &mut Connection,
     comment: &str,
     project: &Project,
     generated: bool,
@@ -44,7 +44,8 @@ pub fn save(
     {
         return Err(anyhow!("No files were changed"));
     }
-    let large_files = save_files(db, Path::new("."), project, &save_id)?;
+    let tx = db.transaction()?;
+    let large_files = save_files(&tx, Path::new("."), project, &save_id)?;
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
 ( id, timestamp, branch, comment, generated, author)
@@ -52,7 +53,7 @@ VALUES ( ?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
 
-    db.execute(
+    tx.execute(
         &insert_query,
         params![
             save_id,
@@ -63,7 +64,7 @@ VALUES ( ?, ?, ?, ?, ?, ?)"#,
             user
         ],
     )?;
-
+    tx.commit()?;
     Ok(large_files)
 }
 
@@ -86,7 +87,7 @@ fn get_directory(dir: &Path, project: &Project) -> Result<HashSet<PathBuf>, Erro
 }
 
 fn save_files(
-    db: &Connection,
+    db: &Transaction,
     dir: &Path,
     project: &Project,
     save_id: &str,
@@ -344,14 +345,14 @@ pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> 
     Ok(last_save)
 }
 
-pub fn revert(db: &Connection, project: &Project, user: String) -> Result<String, Error> {
+pub fn revert(mut db: &mut Connection, project: &Project, user: String) -> Result<String, Error> {
     let last_save = get_last_save(db, project)?;
-    load(db, &last_save.id, project, false, user)?;
+    load(&mut db, &last_save.id, project, false, user)?;
     Ok(last_save.id)
 }
 
 pub fn load(
-    db: &Connection,
+    mut db: &mut Connection,
     save_id: &String,
     project: &Project,
     generate_save: bool,
@@ -413,7 +414,7 @@ pub fn load(
     delete_not_saved(Path::new("."), project, &saved_paths)?;
     if generate_save {
         save(
-            db,
+            &mut db,
             &format!("<< Loaded save: {} >>", save_id).to_string(),
             project,
             true,

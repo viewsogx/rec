@@ -15,14 +15,14 @@ pub fn save_command(args: &[String]) {
         return;
     }
 
-    let Some((db, project)) = open_project() else {
+    let Some((mut db, project)) = open_project() else {
         return;
     };
     let Ok(user) = get_local_user() else {
         eprintln!("Please login first: rec login <username-or-email>");
         return;
     };
-    let large_files = match save(&db, &args[1], &project, false, user) {
+    let large_files = match save(&mut db, &args[1], &project, false, user) {
         Ok(large_files) => large_files,
         Err(error) => {
             eprintln!("{error}");
