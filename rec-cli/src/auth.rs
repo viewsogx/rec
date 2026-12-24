@@ -46,16 +46,17 @@ pub fn save_auth_token(db: &mut Connection, auth_token: LocalAccessToken) -> Res
         token_hash,
         credential,
     } = auth_token;
-    let set_all_inactive = "UPDATE access_tokens SET active = 0 WHERE remote = ?;";
-    let query = "INSERT INTO access_tokens (user_id, remote, token_hash, credential, active)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(remote, credential) DO UPDATE SET
-        user_id = excluded.user_id,
-        token_hash = excluded.token_hash;
-        ";
-    tx.execute(set_all_inactive, params![remote])?;
     tx.execute(
-        query,
+        "UPDATE access_tokens SET active = 0 WHERE remote = ?",
+        params![remote],
+    )?;
+    tx.execute(
+        "INSERT INTO access_tokens (user_id, remote, token_hash, credential, active)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(remote, credential) DO UPDATE SET
+            user_id = excluded.user_id,
+            token_hash = excluded.token_hash;
+            ",
         params![user_id, remote, token_hash, credential, true],
     )?;
 
@@ -70,11 +71,14 @@ pub fn set_active_access_token(
 ) -> Result<(), Error> {
     let tx = db.transaction()?;
 
-    let set_all_inactive = "UPDATE access_tokens SET active = 0 WHERE remote = ?;";
-    let query = "UPDATE access_tokens SET active = 1 WHERE remote = ? AND credential = ?";
-
-    tx.execute(set_all_inactive, params![remote])?;
-    tx.execute(query, params![remote, credential.to_string()])?;
+    tx.execute(
+        "UPDATE access_tokens SET active = 0 WHERE remote = ?;",
+        params![remote],
+    )?;
+    tx.execute(
+        "UPDATE access_tokens SET active = 1 WHERE remote = ? AND credential = ?",
+        params![remote, credential.to_string()],
+    )?;
 
     tx.commit()?;
 
@@ -86,9 +90,8 @@ pub fn get_local_access_token(
     remote: &String,
     credential: &Credential,
 ) -> Result<LocalAccessToken, Error> {
-    let query = "SELECT * FROM access_tokens WHERE remote = ? AND credential = ?";
     let token = db.query_row(
-        query,
+        "SELECT * FROM access_tokens WHERE remote = ? AND credential = ?",
         params![remote, credential.to_string()],
         LocalAccessToken::try_from_row,
     )?;
