@@ -469,7 +469,7 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
     Ok(saves)
 }
 
-pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
+pub fn clean(db: &Connection, project: &Project) -> Result<(usize, usize), Error> {
     let project_id = project.id.as_ref().unwrap();
     let dir = &DATA_DIR.join("objects").join(project_id);
     fs::create_dir_all(dir)?;
@@ -483,8 +483,7 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     let query = if hash_file_names.is_empty() {
         format!(
             r#"DELETE FROM "hashes_{}"
-               WHERE 1=1
-               OR save_id NOT IN (SELECT id FROM "saves_{}")"#,
+               WHERE save_id NOT IN (SELECT id FROM "saves_{}")"#,
             project_id, project_id
         )
     } else {
@@ -498,7 +497,10 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
         )
     };
 
-    db.execute(&query, rusqlite::params_from_iter(hash_file_names.iter()))?;
+    let deleted_hash_entries =
+        db.execute(&query, rusqlite::params_from_iter(hash_file_names.iter()))?;
+
+    let mut deleted_hash_files = 0;
 
     // SCENARIO 3: HASH FILE WITHOUT ANY HASH ENTRY REFERENCING IT -> delete saved file
     let query = format!(r#"SELECT hash FROM "hashes_{}""#, project_id);
@@ -511,8 +513,9 @@ pub fn clean(db: &Connection, project: &Project) -> Result<(), Error> {
     for hash in hash_file_names {
         if !referenced_hashes.contains(&hash) {
             fs::remove_file(dir.join(hash))?;
+            deleted_hash_files += 1
         }
     }
 
-    Ok(())
+    Ok((deleted_hash_entries, deleted_hash_files))
 }

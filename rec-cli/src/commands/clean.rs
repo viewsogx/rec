@@ -16,9 +16,22 @@ pub fn clean_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
-    if let Err(error) = clean(&db, &project) {
-        eprintln!("{error}");
-        return;
+
+    match clean(&db, &project) {
+        Err(err) => {
+            eprintln!("{err}");
+            return;
+        }
+        Ok((deleted_hash_entries, deleted_hash_files)) => {
+            println!("{}", "Cleanup report:".bright_green());
+            println!(
+                "\tRemoved hash entries: {}",
+                deleted_hash_entries.to_string().cyan()
+            );
+            println!(
+                "\tRemoved compressed files: {}",
+                deleted_hash_files.to_string().cyan()
+            )
+        }
     }
-    println!("{}", "Cleanup successful".bright_green());
 }
