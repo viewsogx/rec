@@ -19,7 +19,7 @@ pub fn save_command(args: &[String]) {
         return;
     };
     let Ok(user) = get_local_user() else {
-        eprintln!("Please login first: rec login <username-or-email>");
+        eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
     let large_files = match save(&mut db, &args[1], &project, false, user) {

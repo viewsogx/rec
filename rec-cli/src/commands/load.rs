@@ -20,7 +20,7 @@ pub fn load_command(args: &[String]) {
         return;
     };
     let Ok(user) = get_local_user() else {
-        eprintln!("Please login first: rec login <username-or-email>");
+        eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
     let save_id = &args[1];

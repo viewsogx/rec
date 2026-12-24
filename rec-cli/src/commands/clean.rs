@@ -22,16 +22,31 @@ pub fn clean_command(args: &[String]) {
             eprintln!("{err}");
             return;
         }
-        Ok((deleted_hash_entries, deleted_hash_files)) => {
+        Ok((deleted_hash_entries, deleted_hash_files, gained_storage)) => {
             println!("{}", "Cleanup report:".bright_green());
             println!(
                 "\tRemoved hash entries: {}",
                 deleted_hash_entries.to_string().cyan()
             );
+            let gained_storage = if gained_storage > 1000000 {
+                format!(
+                    "{}{}",
+                    (gained_storage / 1000000).to_string().red(),
+                    " MB".red()
+                )
+            } else if gained_storage > 1000 {
+                format!(
+                    "{}{}",
+                    (gained_storage / 1000).to_string().red(),
+                    " KB".red()
+                )
+            } else {
+                format!("{}{}", gained_storage.to_string().red(), " B".red())
+            };
             println!(
-                "\tRemoved compressed files: {}",
-                deleted_hash_files.to_string().cyan()
-            )
+                "\tRemoved compressed files: {} ({gained_storage})",
+                deleted_hash_files.to_string().cyan(),
+            );
         }
     }
 }
