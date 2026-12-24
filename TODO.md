@@ -31,8 +31,8 @@
 
 ## High
 
-- [ ] **Load can leave partial state with no transaction.** Files are written sequentially, extra files are deleted later, and the undo save is created afterward. Failure midway leaves a mixed snapshot and no rollback.
-- [ ] **No save transaction on disk/database.** Hash blobs, hash rows, and save row are committed separately. Interrupted save may create orphan blobs/rows or a save with no row. `clean()` cleans this up but cannot restore or rollback partially failed saves.
+- [x] **Load can leave partial state with no transaction.** Files are written sequentially, extra files are deleted later, and the undo save is created afterward. Failure midway leaves a mixed snapshot and no rollback.
+- [x] **No save transaction on disk/database.** Hash blobs, hash rows, and save row are committed separately. Interrupted save may create orphan blobs/rows or a save with no row. `clean()` cleans this up but cannot restore or rollback partially failed saves.
 - [ ] **Corrupt blob + `diff` false negative.** If current content hash matches saved hash but the blob is corrupted, `diff` immediately returns `No changes.` and never reads the blob. `diff` should validate saved blob existence/decompression before using the hash shortcut.
 - [ ] **Corrupt blob load exits 0.** Zstd “Src size is incorrect” is printed, but `rec load` returns success-style exit code 0 and no undo save cleanup occurs.
 - [ ] **GC is not run atomically with save.** `save()` calls `clean()` before new blob writes, then saves and writes; concurrent saves could race deletion.
