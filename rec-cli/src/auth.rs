@@ -20,7 +20,7 @@ static CLIENT: LazyLock<Client> = LazyLock::new(|| {
 });
 
 pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
-    let prompt = format!("Password for remote {remote_name}: ");
+    let prompt = format!("\tPassword for remote {remote_name}: ");
     let password = rpassword::prompt_password(prompt)?;
     validate_password(&password)?;
     Ok(Argon2::default()
@@ -29,7 +29,7 @@ pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
 }
 
 pub fn credential_prompt(remote_name: &str) -> Result<Credential, Error> {
-    print!("Credential for remote {remote_name}: ");
+    print!("\tCredential for remote {remote_name}: ");
     std::io::stdout().flush().unwrap();
 
     let mut credential = String::new();

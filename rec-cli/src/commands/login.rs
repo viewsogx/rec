@@ -68,23 +68,27 @@ pub async fn login_command(args: &[String]) {
                             get_remote_auth_token(remote.to_string(), &credential, password_hash)
                                 .await
                         else {
-                            spinner.fail(&format!("Failed to login to remote: {remote}"));
-                            return;
+                            spinner
+                                .fail(&format!("Failed to login to remote: {}", remote.yellow()));
+                            continue;
                         };
                         if let Err(err) = save_auth_token(&mut db, auth_token) {
                             spinner.fail(&format!(
-                                "Failed to save auth token for remote: {remote} ({err})"
+                                "Failed to save auth token for remote {}: {err}",
+                                remote.yellow()
                             ));
+                            continue;
+                        }
+                        if let Err(err) = set_active_access_token(&mut db, remote, &credential) {
+                            eprintln!("{err}");
                             return;
                         }
-                        spinner.success("");
-                    }
-                    if let Err(err) = set_active_access_token(&mut db, remote, &credential) {
-                        eprintln!("{err}");
-                        return;
+
+                        spinner.success(&format!("Logged in to {}", remote.yellow()));
+                    } else {
+                        println!("Logged in to {} with saved token", remote.yellow())
                     }
                 }
-                println!("Successfully logged in to all {}", "remotes.".yellow())
             }
         }
     }
