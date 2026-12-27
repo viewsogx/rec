@@ -26,7 +26,7 @@ pub fn load_command(args: &[String]) {
     let save_id = &args[1];
 
     if validate_id(save_id) {
-        if let Err(error) = load(&mut db, save_id, &project, true, user) {
+        if let Err(error) = load(&mut db, save_id, &project, true, user, true) {
             eprintln!("{error}");
             return;
         }

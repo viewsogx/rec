@@ -347,7 +347,7 @@ pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> 
 
 pub fn revert(mut db: &mut Connection, project: &Project, user: String) -> Result<String, Error> {
     let last_save = get_last_save(db, project)?;
-    load(&mut db, &last_save.id, project, false, user)?;
+    load(&mut db, &last_save.id, project, false, user, false)?;
     Ok(last_save.id)
 }
 
@@ -357,7 +357,13 @@ pub fn load(
     project: &Project,
     generate_save: bool,
     user: String,
+    user_called: bool,
 ) -> Result<(), Error> {
+    if user_called && !status(db, project)?.is_empty() {
+        return Err(anyhow!(
+            "There are unsaved changes. Please revert before loading: rec revert"
+        ));
+    };
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE save_id = "{save_id}""#,
         project.id.as_ref().unwrap(),
