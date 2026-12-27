@@ -1,6 +1,5 @@
 use anyhow::{Error, anyhow};
 use argon2::{Argon2, PasswordHasher};
-use colored::Colorize;
 use rec_core::{
     DATA_DIR,
     models::{Credential, LocalAccessToken},
@@ -20,17 +19,16 @@ static CLIENT: LazyLock<Client> = LazyLock::new(|| {
         .expect("failed to build HTTP client")
 });
 
-pub fn password_prompt(remote_name: &str) -> Result<String, Error> {
-    let prompt = format!("\tPassword for remote {}: ", remote_name.red());
-    let password = rpassword::prompt_password(prompt)?;
+pub fn password_prompt() -> Result<String, Error> {
+    let password = rpassword::prompt_password("\tPassword: ")?;
     validate_password(&password)?;
     Ok(Argon2::default()
         .hash_password(password.as_bytes())?
         .to_string())
 }
 
-pub fn credential_prompt(remote_name: &str) -> Result<Credential, Error> {
-    print!("\tCredential for remote {}: ", remote_name.red());
+pub fn credential_prompt() -> Result<Credential, Error> {
+    print!("\tCredential (username/email): ");
     std::io::stdout().flush().unwrap();
 
     let mut credential = String::new();

@@ -52,12 +52,13 @@ pub async fn login_command(args: &[String]) {
             }
             if !project.remotes.is_empty() {
                 for remote in &project.remotes {
-                    let Ok(credential) = credential_prompt(remote) else {
+                    println!("\nLogin to {}", remote.red());
+                    let Ok(credential) = credential_prompt() else {
                         eprintln!("Invalid credential!");
                         return;
                     };
                     if check_local_token(&db, &remote, &credential).await.is_err() {
-                        let Ok(password_hash) = password_prompt(remote) else {
+                        let Ok(password_hash) = password_prompt() else {
                             eprintln!("Invalid password!");
                             return;
                         };
