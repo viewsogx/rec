@@ -336,7 +336,7 @@ fn changed_lines(saved_lines: &[&str], current_lines: &[&str]) -> Vec<ChangedLin
 
 pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> {
     let query = format!(
-        r#"SELECT * FROM "saves_{}" WHERE generated = false ORDER BY timestamp DESC LIMIT 1"#,
+        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT 1"#,
         project.id.as_ref().unwrap()
     );
     let Ok(last_save) = db.query_one(&query, [], Save::try_from_row) else {
