@@ -221,9 +221,9 @@ pub fn diff(
     project: &Project,
     file_path: &Path,
 ) -> Result<Vec<ChangedLine>, Error> {
-    let current_file = fs::read(file_path)?;
-    let project_id = project.id.as_ref().unwrap();
     let file_path = normalize_path(file_path)?;
+    let current_file = fs::read(&file_path)?;
+    let project_id = project.id.as_ref().unwrap();
     let query = format!(
         r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = "{}""#,
         project_id,

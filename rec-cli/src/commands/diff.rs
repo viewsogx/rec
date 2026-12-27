@@ -19,8 +19,15 @@ pub fn diff_command(args: &[String]) {
     let Some((db, project)) = open_project() else {
         return;
     };
+    let normalized = file_name.replace('\\', "/");
 
-    match diff(&db, &project, Path::new(file_name)) {
+    let path = if Path::new(file_name).is_relative() && !normalized.starts_with("./") {
+        format!("./{normalized}")
+    } else {
+        normalized
+    };
+
+    match diff(&db, &project, Path::new(&path)) {
         Ok(changes) => {
             if changes.is_empty() {
                 println!("No changes.");
