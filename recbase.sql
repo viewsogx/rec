@@ -18,12 +18,12 @@ CREATE TYPE rec.privilege AS ENUM(
 
 CREATE TYPE rec.ticket_status AS ENUM(
     'open',
-    'close'
+    'closed'
 );
 
 CREATE TYPE rec.proposal_status AS ENUM(
     'open',
-    'close',
+    'closed',
     'merged'
 );
 
