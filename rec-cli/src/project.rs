@@ -5,7 +5,12 @@ use rec_core::{DATA_DIR, init};
 use rusqlite::Connection;
 use std::{fs, io};
 
-fn create_project_tables(db: &Connection, project: &Project) -> bool {
+fn create_project_tables(db: &mut Connection, project: &Project) -> bool {
+    let Ok(tx) = db.transaction() else {
+        eprintln!("Error: Couldn't prepare local database transaction");
+        return false;
+    };
+
     let project_id = project.id.as_ref().unwrap();
     let create_hash_table = format!(
         r#"CREATE TABLE IF NOT EXISTS "hashes_{project_id}" (id INTEGER PRIMARY KEY AUTOINCREMENT, save_id TEXT NOT NULL, file_name TEXT NOT NULL, hash TEXT NOT NULL, size TEXT NOT NULL);
@@ -18,19 +23,27 @@ fn create_project_tables(db: &Connection, project: &Project) -> bool {
         r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE, author TEXT NOT NULL)"#
     );
 
-    let create_auth_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, UNIQUE(remote, credential));
+    let create_auth_table = r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, UNIQUE(remote, credential));
 
         CREATE UNIQUE INDEX IF NOT EXISTS one_active_remote
         ON access_tokens(remote)
         WHERE active = 1;
+        "#;
+
+    let create_branches_table = format!(
+        r#"CREATE TABLE IF NOT EXISTS "branches_{project_id}" (id INTEGER PRIMARY KEY AUTOINCREMENT, created_by TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, head_save_id NOT NULL, UNIQUE(name));
+
+        CREATE UNIQUE INDEX IF NOT EXISTS one_active_branch
+        ON access_tokens(name)
+        WHERE active = 1;
         "#
     );
 
-    if let Err(err) = db
+    if let Err(err) = tx
         .execute_batch(&create_hash_table)
-        .and_then(|_| db.execute(&create_save_table, []))
-        .and_then(|_| db.execute_batch(&create_auth_table))
+        .and_then(|_| tx.execute(&create_save_table, []))
+        .and_then(|_| tx.execute_batch(&create_auth_table))
+        .and_then(|_| tx.execute_batch(&create_branches_table))
     {
         eprintln!("Couldn't prepare local database:\n{}", err.to_string());
         return false;
@@ -107,9 +120,9 @@ fn open_db() -> Option<Connection> {
 
 pub fn open_project() -> Option<(Connection, Project)> {
     let project = load_project()?;
-    let db = open_db()?;
+    let mut db = open_db()?;
 
-    if !create_project_tables(&db, &project) {
+    if !create_project_tables(&mut db, &project) {
         return None;
     }
 
