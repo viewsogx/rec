@@ -21,6 +21,15 @@ pub struct Project {
     pub matcher: OnceLock<GlobSet>,
 }
 
+#[derive(FromRow)]
+pub struct Branch {
+    pub id: u32,
+    pub created_by: String,
+    pub name: String,
+    pub head_save_id: String,
+    pub active: bool,
+}
+
 pub struct CleanReport {
     pub deleted_hash_entries: usize,
     pub deleted_hash_files: usize,
