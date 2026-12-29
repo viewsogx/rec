@@ -27,14 +27,18 @@ pub fn set_local_user(credential: &Credential) -> Result<(), Error> {
     Ok(())
 }
 
-/// Saves the current working directory and returns the files that were too
-/// large to be stored.
+pub fn get_local_user() -> Result<String, Error> {
+    Ok(fs::read_to_string(DATA_DIR.join("ALIAS"))?)
+}
+
+/// Saves the specified directory and returns the files that were too large to be stored.
 pub fn save(
     db: &mut Connection,
+    direcory: &Path,
     comment: &str,
     project: &Project,
+    user: &String,
     generated: bool,
-    user: String,
 ) -> Result<Vec<ShortFile>, Error> {
     let save_id = generate_id();
     clean(db, project)?;
@@ -45,7 +49,7 @@ pub fn save(
         return Err(anyhow!("No files were changed"));
     }
     let tx = db.transaction()?;
-    let large_files = save_files(&tx, Path::new("."), project, &save_id)?;
+    let large_files = save_files(&tx, direcory, project, &save_id)?;
     let insert_query = format!(
         r#"INSERT INTO "saves_{}"
 ( id, timestamp, branch, comment, generated, author)
@@ -88,12 +92,12 @@ fn get_directory(dir: &Path, project: &Project) -> Result<HashSet<PathBuf>, Erro
 
 fn save_files(
     db: &Transaction,
-    dir: &Path,
+    directory: &Path,
     project: &Project,
     save_id: &str,
 ) -> Result<Vec<ShortFile>, Error> {
     let mut large_files = Vec::new();
-    for path in get_directory(dir, project)? {
+    for path in get_directory(directory, project)? {
         if path.is_dir() || path.is_symlink() {
             continue;
         }
@@ -345,9 +349,9 @@ pub fn get_last_save(db: &Connection, project: &Project) -> Result<Save, Error> 
     Ok(last_save)
 }
 
-pub fn revert(mut db: &mut Connection, project: &Project, user: String) -> Result<String, Error> {
+pub fn revert(mut db: &mut Connection, project: &Project, user: &String) -> Result<String, Error> {
     let last_save = get_last_save(db, project)?;
-    load(&mut db, &last_save.id, project, false, user, false)?;
+    load(&mut db, &last_save.id, project, user, false, false)?;
     Ok(last_save.id)
 }
 
@@ -355,8 +359,8 @@ pub fn load(
     mut db: &mut Connection,
     save_id: &String,
     project: &Project,
+    user: &String,
     generate_save: bool,
-    user: String,
     user_called: bool,
 ) -> Result<(), Error> {
     if user_called && !status(db, project)?.is_empty() {
@@ -421,10 +425,11 @@ pub fn load(
     if generate_save {
         save(
             &mut db,
+            Path::new("."),
             &format!("<< Loaded save: {} >>", save_id).to_string(),
             project,
-            true,
             user,
+            true,
         )?;
     }
 

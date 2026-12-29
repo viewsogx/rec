@@ -1,7 +1,7 @@
 use colored::Colorize;
+use rec_core::get_local_user;
 use rec_core::revert;
 
-use crate::auth::get_local_user;
 use crate::project::open_project;
 
 pub fn revert_command(args: &[String]) {
@@ -21,7 +21,7 @@ pub fn revert_command(args: &[String]) {
         eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
-    match revert(&mut db, &project, user) {
+    match revert(&mut db, &project,  &user) {
         Ok(save_id) => {
             println!("Successfully restored save {}.", save_id.bright_green());
         }

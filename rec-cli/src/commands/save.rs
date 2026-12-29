@@ -1,7 +1,9 @@
+use std::path::Path;
+
 use colored::Colorize;
+use rec_core::get_local_user;
 use rec_core::save;
 
-use crate::auth::get_local_user;
 use crate::project::open_project;
 
 pub fn save_command(args: &[String]) {
@@ -22,7 +24,7 @@ pub fn save_command(args: &[String]) {
         eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
-    let large_files = match save(&mut db, &args[1], &project, false, user) {
+    let large_files = match save(&mut db, Path::new("."), &args[1], &project, &user, false) {
         Ok(large_files) => large_files,
         Err(error) => {
             eprintln!("{error}");

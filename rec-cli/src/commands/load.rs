@@ -1,8 +1,8 @@
 use colored::Colorize;
+use rec_core::get_local_user;
 use rec_core::load;
 use rec_core::utils::validate_id;
 
-use crate::auth::get_local_user;
 use crate::project::open_project;
 
 pub fn load_command(args: &[String]) {
@@ -26,7 +26,7 @@ pub fn load_command(args: &[String]) {
     let save_id = &args[1];
 
     if validate_id(save_id) {
-        if let Err(error) = load(&mut db, save_id, &project, true, user, true) {
+        if let Err(error) = load(&mut db, save_id, &project, &user, true, true) {
             eprintln!("{error}");
             return;
         }

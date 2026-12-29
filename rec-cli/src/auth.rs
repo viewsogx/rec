@@ -1,14 +1,13 @@
 use anyhow::{Error, anyhow};
 use argon2::{Argon2, PasswordHasher};
 use rec_core::{
-    DATA_DIR,
     models::{Credential, LocalAccessToken},
     utils::{validate_credential, validate_password},
 };
 use reqwest::Client;
 use rusqlite::{Connection, params};
 use rusqlite_from_row::FromRow;
-use std::{collections::HashMap, fs, io::Write, sync::LazyLock, time::Duration};
+use std::{collections::HashMap, io::Write, sync::LazyLock, time::Duration};
 
 static CLIENT: LazyLock<Client> = LazyLock::new(|| {
     Client::builder()
@@ -157,8 +156,4 @@ pub async fn is_authorized(token: &LocalAccessToken) -> Result<String, Error> {
             return Err(anyhow!("Bad auth token ({})", token.remote));
         }
     };
-}
-
-pub fn get_local_user() -> Result<String, Error> {
-    Ok(fs::read_to_string(DATA_DIR.join("ALIAS"))?)
 }
