@@ -31,6 +31,11 @@ pub fn get_local_user() -> Result<String, Error> {
     Ok(fs::read_to_string(DATA_DIR.join("ALIAS"))?)
 }
 
+pub fn create_branch() {}
+pub fn switch_branch() {}
+
+pub fn get_all_branches() {}
+
 /// Saves the specified directory and returns the files that were too large to be stored.
 pub fn save(
     db: &mut Connection,
