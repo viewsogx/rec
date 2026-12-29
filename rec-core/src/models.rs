@@ -24,10 +24,12 @@ pub struct Project {
 #[derive(FromRow)]
 pub struct Branch {
     pub id: u32,
-    pub created_by: String,
+    pub author: String,
     pub name: String,
     pub head_save_id: String,
     pub active: bool,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
 pub struct CleanReport {

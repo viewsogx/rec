@@ -13,7 +13,7 @@ use std::{path::PathBuf, sync::LazyLock};
 use utils::{generate_id, get_timestamp};
 use zstd::bulk::{compress, decompress};
 
-use crate::models::{CleanReport, Credential};
+use crate::models::{Branch, CleanReport, Credential};
 use crate::{models::ChangedFile, utils::normalize_path};
 
 pub static DATA_DIR: LazyLock<PathBuf> = LazyLock::new(|| {
@@ -34,7 +34,9 @@ pub fn get_local_user() -> Result<String, Error> {
 pub fn create_branch() {}
 pub fn switch_branch() {}
 
-pub fn get_all_branches() {}
+pub fn get_all_branches() -> Vec<Branch> {
+    vec![]
+}
 
 /// Saves the specified directory and returns the files that were too large to be stored.
 pub fn save(
