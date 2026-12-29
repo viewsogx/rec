@@ -10,7 +10,7 @@ description = "Core library for the rec version control system"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 blake3 = "1.8.7"
 toml = "1.2.1"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 rusqlite-from-row = "0.2.5"
 nanoid = "0.5"
 anyhow = "1.0.104"

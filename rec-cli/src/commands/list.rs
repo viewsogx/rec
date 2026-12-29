@@ -34,27 +34,30 @@ pub fn list_command(args: &[String]) {
         }
         Ok(saves) => {
             if saves.len() == 0 {
-                println!("No saves found for project: {}", project.name)
+                println!(
+                    "No saves found for project: {} (BRANCH {})",
+                    project.name, project.branch
+                )
             } else {
                 println!(
-                    "\nSAVE LOGS - {} - showing last {limit} saves\n",
-                    project.name.yellow()
+                    "\nSAVE LOGS - {} - BRANCH {}\nShowing last ({limit}) saves\n",
+                    project.name.yellow(),
+                    project.branch.bright_yellow()
                 );
                 println!(
                     "{}",
                     format!(
-                        "{:<12}  {:<24}  {:<20}  {:<23}  {}",
-                        "id", "timestamp", "branch", "author", "comment"
+                        "{:<12}  {:<24}  {:<23}  {}",
+                        "id", "timestamp", "author", "comment"
                     )
                     .red()
                 );
                 for save in saves {
                     let timestamp = format_timestamp(save.timestamp);
                     println!(
-                        "{:<12}  {:<24}  {:<20}  {:<23}  {}",
+                        "{:<12}  {:<24}  {:<23}  {}",
                         save.id,
                         timestamp,
-                        truncate_string(save.branch, 20),
                         truncate_string(save.author, 20),
                         truncate_string(save.comment, 30)
                     )

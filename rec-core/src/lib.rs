@@ -469,12 +469,12 @@ fn delete_not_saved(
 
 pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>, Error> {
     let query = format!(
-        r#"SELECT * FROM "saves_{}" ORDER BY timestamp DESC LIMIT {limit}"#,
+        r#"SELECT * FROM "saves_{}" WHERE branch = ? ORDER BY timestamp DESC LIMIT {limit}"#,
         project.id.as_ref().unwrap(),
     );
     let Ok(saves): Result<Vec<Save>, _> = db
         .prepare(&query)?
-        .query_map([], Save::try_from_row)?
+        .query_map(params![project.branch], Save::try_from_row)?
         .collect()
     else {
         return Err(anyhow!(

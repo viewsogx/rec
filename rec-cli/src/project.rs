@@ -34,7 +34,7 @@ fn create_project_tables(db: &mut Connection, project: &Project) -> bool {
         r#"CREATE TABLE IF NOT EXISTS "branches_{project_id}" (id INTEGER PRIMARY KEY AUTOINCREMENT, created_by TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, head_save_id NOT NULL, UNIQUE(name));
 
         CREATE UNIQUE INDEX IF NOT EXISTS one_active_branch
-        ON access_tokens(name)
+        ON "branches_{project_id}"(name)
         WHERE active = 1;
         "#
     );
