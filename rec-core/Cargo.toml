@@ -3,6 +3,8 @@ name = "rec-core"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
+license.workspace = true
+description = "Core library for the rec version control system"
 
 [dependencies]
 rusqlite = { version = "0.43.0", features = ["bundled"] }
