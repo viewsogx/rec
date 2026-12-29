@@ -31,11 +31,30 @@ pub fn get_local_user() -> Result<String, Error> {
     Ok(fs::read_to_string(DATA_DIR.join("ALIAS"))?)
 }
 
-pub fn create_branch() {}
-pub fn switch_branch() {}
+pub fn create_branch() -> Result<(), Error> {
+    Ok(())
+}
+pub fn switch_branch() -> Result<(), Error> {
+    Ok(())
+}
 
 pub fn get_all_branches() -> Vec<Branch> {
     vec![]
+}
+
+pub fn get_active_branch() -> Result<(), Error> {
+    Ok(())
+}
+pub fn get_branch(
+    db: &Connection,
+    project: &Project,
+    branch_name: &String,
+) -> Result<Branch, Error> {
+    let query = format!(
+        r#"SELECT * FROM "branches_{}" WHERE name = ?"#,
+        project.id.as_ref().unwrap()
+    );
+    Ok(db.query_one(&query, params![branch_name], Branch::try_from_row)?)
 }
 
 /// Saves the specified directory and returns the files that were too large to be stored.
