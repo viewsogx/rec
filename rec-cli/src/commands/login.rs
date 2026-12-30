@@ -11,17 +11,22 @@ use crate::auth::{
 use crate::project::open_project;
 
 pub async fn login_command(args: &[String]) {
-    if args.len() != 2 {
+    if args.len() < 2
+        || args.len() > 3
+        || (args.len() == 3 && args[2] != "-l" && args[2] != "--local")
+    {
         eprintln!(
-            "Wrong number of arguments! {} required:\n{} login {}",
-            "(1)".red(),
+            "Wrong number of arguments! {} required:\n{} login {} {}",
+            "(1-2)".red(),
             "rec".yellow(),
             "<alias>".cyan(),
+            "--local".on_bright_green(),
         );
         return;
     }
 
     let alias = &args[1];
+    let local_only = if args.len() == 3 { true } else { false };
 
     match validate_credential(alias) {
         Err(err) => {
@@ -50,7 +55,7 @@ pub async fn login_command(args: &[String]) {
                     );
                 }
             }
-            if !project.remotes.is_empty() {
+            if !local_only && !project.remotes.is_empty() {
                 for remote in &project.remotes {
                     println!("\nLogin to {}", remote.red());
                     let Ok(credential) = credential_prompt() else {
