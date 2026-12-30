@@ -102,7 +102,9 @@ pub fn get_branch(
         r#"SELECT * FROM "branches_{}" WHERE name = ?"#,
         project.id.as_ref().unwrap()
     );
-    Ok(db.query_one(&query, params![branch_name], Branch::try_from_row)?)
+    Ok(db
+        .query_one(&query, params![branch_name], Branch::try_from_row)
+        .map_err(|_| anyhow!("Branch not found"))?)
 }
 
 /// Saves the specified directory and returns the files that were too large to be stored.
@@ -122,8 +124,15 @@ pub fn save(
     {
         return Err(anyhow!("No files were changed"));
     }
+
+    get_branch(db, project, &project.branch)?;
+
     let tx = db.transaction()?;
+
     let large_files = save_files(&tx, direcory, project, &save_id)?;
+
+    create_branch(&tx, project, user, &save_id, &project.branch)?;
+    switch_branch(&tx, project, &project.branch)?;
 
     let save_query = format!(
         r#"INSERT INTO "saves_{}"
@@ -131,8 +140,6 @@ pub fn save(
 VALUES ( ?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
-    create_branch(&tx, project, user, &save_id, &project.branch)?;
-    switch_branch(&tx, project, &project.branch)?;
     tx.execute(
         &save_query,
         params![
