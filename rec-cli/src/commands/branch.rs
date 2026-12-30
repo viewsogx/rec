@@ -71,6 +71,9 @@ pub fn branch_command(args: &[String]) {
 
         if answer.trim().to_lowercase() == "y" {
             should_create_branch = true;
+        } else {
+            println!("All branches remain unchanged");
+            return;
         }
     }
     let Ok(tx) = db.transaction() else {
@@ -83,15 +86,18 @@ pub fn branch_command(args: &[String]) {
             eprintln!("Failed to create branch: {err}");
             return;
         }
+        println!("Created new branch {}", branch_name.bright_green())
     }
     if let Err(err) = switch_branch(&tx, &project, &branch_name) {
         eprintln!(
             "Failed to switch from branch {} to {}: {err}",
             project.branch.yellow(),
             branch_name.bright_yellow()
-        )
+        );
+        return;
     }
     if let Err(err) = tx.commit() {
         eprintln!("{err}");
     }
+    println!("Switched to branch {}", branch_name.yellow())
 }
