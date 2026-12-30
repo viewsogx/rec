@@ -3,7 +3,7 @@ pub mod utils;
 
 use anyhow::{Error, anyhow};
 use models::{ChangedLine, Config, FileHash, Project, Save, ShortFile};
-use rusqlite::{Connection, Transaction, params};
+use rusqlite::{Connection, Error as RusqliteError, Transaction, params};
 use rusqlite_from_row::FromRow;
 use std::collections::HashSet;
 use std::str::FromStr;
@@ -31,20 +31,61 @@ pub fn get_local_user() -> Result<String, Error> {
     Ok(fs::read_to_string(DATA_DIR.join("ALIAS"))?)
 }
 
-pub fn create_branch() -> Result<(), Error> {
+pub fn create_branch(
+    tx: &Transaction,
+    project: &Project,
+    user: &String,
+    head_save_id: &String,
+) -> Result<(), Error> {
+    let create_branch_query = format!(
+        r#"INSERT OR IGNORE INTO "branches_{}"(author, name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)"#,
+        project.id.as_ref().unwrap()
+    );
+    let timestamp = get_timestamp();
+    tx.execute(
+        &create_branch_query,
+        params![
+            user,
+            project.branch,
+            false,
+            head_save_id,
+            timestamp,
+            timestamp
+        ],
+    )?;
     Ok(())
 }
-pub fn switch_branch() -> Result<(), Error> {
+pub fn switch_branch(db: &mut Connection, project: &Project, branch: &Branch) -> Result<(), Error> {
+    let tx = db.transaction()?;
+    let project_id = project.id.as_ref().unwrap();
+    tx.execute(
+        &format!(r#"UPDATE "branches_{}" SET active = 0"#, project_id),
+        [],
+    )?;
+    tx.execute(
+        &format!(
+            r#"UPDATE "branches_{}" SET active = 1 WHERE name = ?"#,
+            project_id
+        ),
+        params![branch.name],
+    )?;
+
+    tx.commit()?;
+
+    // TODO: WRITE TO REC.TOML
     Ok(())
 }
 
-pub fn get_all_branches() -> Vec<Branch> {
-    vec![]
+pub fn get_all_branches(db: &Connection, project: &Project) -> Result<Vec<Branch>, RusqliteError> {
+    let query = format!(
+        r#"SELECT * FROM "branches_{}""#,
+        project.id.as_ref().unwrap()
+    );
+    db.prepare(&query)?
+        .query_map([], Branch::try_from_row)?
+        .collect::<Result<Vec<Branch>, _>>()
 }
 
-pub fn get_active_branch() -> Result<(), Error> {
-    Ok(())
-}
 pub fn get_branch(
     db: &Connection,
     project: &Project,
@@ -76,15 +117,16 @@ pub fn save(
     }
     let tx = db.transaction()?;
     let large_files = save_files(&tx, direcory, project, &save_id)?;
-    let insert_query = format!(
+
+    let save_query = format!(
         r#"INSERT INTO "saves_{}"
 ( id, timestamp, branch, comment, generated, author)
 VALUES ( ?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
-
+    create_branch(&tx, project, user, &save_id)?;
     tx.execute(
-        &insert_query,
+        &save_query,
         params![
             save_id,
             get_timestamp(),
