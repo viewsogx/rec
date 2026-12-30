@@ -1,6 +1,6 @@
 [config]
+id = "9ccc861b1132"
 name = "rec"
-ignore = ["target", ".git"]
 remotes = ["recbase.live"]
 branch = "main"
-id = "9ccc861b1132"
+ignore = ["target", ".git"]

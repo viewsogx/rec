@@ -11,11 +11,11 @@ use crate::{
 
 #[derive(Debug, Serialize, Deserialize, Default)]
 pub struct Project {
-    pub ignore: Vec<String>,
+    pub id: Option<String>,
     pub name: String,
     pub remotes: Vec<String>,
     pub branch: String,
-    pub id: Option<String>,
+    pub ignore: Vec<String>,
 
     #[serde(skip)]
     pub matcher: OnceLock<GlobSet>,
