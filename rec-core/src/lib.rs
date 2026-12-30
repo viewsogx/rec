@@ -185,8 +185,13 @@ pub fn init() -> Result<(), Error> {
         id: Some(generate_id()),
         matcher: OnceLock::new(),
     };
-    let config = Config { config: project };
-    fs::write("rec.toml", toml::to_string_pretty(&config)?)?;
+    update_toml(project)?;
+    Ok(())
+}
+
+pub fn update_toml(project: Project) -> Result<(), Error> {
+    let project_config = Config { config: project };
+    fs::write("rec.toml", toml::to_string_pretty(&project_config)?)?;
     Ok(())
 }
 
