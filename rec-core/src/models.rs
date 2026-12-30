@@ -26,7 +26,7 @@ pub struct Branch {
     pub id: u32,
     pub author: String,
     pub name: String,
-    pub head_save_id: String,
+    pub head_save_id: Option<String>,
     pub active: bool,
     pub created_at: i64,
     pub updated_at: i64,

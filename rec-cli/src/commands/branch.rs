@@ -1,4 +1,5 @@
 use std::io;
+use std::io::Write;
 
 use colored::Colorize;
 use rec_core::create_branch;
@@ -59,8 +60,9 @@ pub fn branch_command(args: &[String]) {
     if let Ok(branch) = get_branch(&db, &project, &branch_name) {
         branch_name = branch.name
     } else {
-        print!("Branch not found. Create and switch to it? (y/N)");
+        print!("Branch not found. Create and switch to it? (y/N) ");
 
+        io::stdout().flush().unwrap();
         let mut answer = String::new();
         io::stdin().read_line(&mut answer).unwrap();
 
