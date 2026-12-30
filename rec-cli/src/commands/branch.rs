@@ -59,7 +59,7 @@ pub fn branch_command(args: &[String]) {
     if let Ok(branch) = get_branch(&db, &project, &branch_name) {
         branch_name = branch.name
     } else {
-        println!("Branch not found. Create and switch to it? (y/N)");
+        print!("Branch not found. Create and switch to it? (y/N)");
 
         let mut answer = String::new();
         io::stdin().read_line(&mut answer).unwrap();
@@ -86,7 +86,7 @@ pub fn branch_command(args: &[String]) {
             eprintln!("Failed to create branch: {err}");
             return;
         }
-        println!("Created new branch {}", branch_name.bright_green())
+        println!("Created new BRANCH {}", branch_name.bright_green())
     }
     if let Err(err) = switch_branch(&tx, &project, &branch_name) {
         eprintln!(
@@ -99,5 +99,5 @@ pub fn branch_command(args: &[String]) {
     if let Err(err) = tx.commit() {
         eprintln!("{err}");
     }
-    println!("Switched to branch {}", branch_name.yellow())
+    println!("Switched to BRANCH {}", branch_name.yellow())
 }
