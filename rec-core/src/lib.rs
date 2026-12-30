@@ -36,28 +36,30 @@ pub fn create_branch(
     project: &Project,
     user: &String,
     head_save_id: &String,
+    branch_name: &String,
 ) -> Result<(), Error> {
     let create_branch_query = format!(
         r#"INSERT OR IGNORE INTO "branches_{}"(author, name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
     let timestamp = get_timestamp();
+    let head_save_id = if head_save_id == "" {
+        None
+    } else {
+        Some(head_save_id)
+    };
     tx.execute(
         &create_branch_query,
-        params![
-            user,
-            project.branch,
-            false,
-            head_save_id,
-            timestamp,
-            timestamp
-        ],
+        params![user, branch_name, false, head_save_id, timestamp, timestamp],
     )?;
     Ok(())
 }
-pub fn switch_branch(db: &mut Connection, project: &Project, branch: &Branch) -> Result<(), Error> {
-    let tx = db.transaction()?;
-    let project_id = project.id.as_ref().unwrap();
+pub fn switch_branch(
+    tx: &Transaction,
+    project: &Project,
+    branch_name: &String,
+) -> Result<(), Error> {
+    let project_id = &project.id.as_ref().unwrap();
     tx.execute(
         &format!(r#"UPDATE "branches_{}" SET active = 0"#, project_id),
         [],
@@ -67,12 +69,17 @@ pub fn switch_branch(db: &mut Connection, project: &Project, branch: &Branch) ->
             r#"UPDATE "branches_{}" SET active = 1 WHERE name = ?"#,
             project_id
         ),
-        params![branch.name],
+        params![branch_name],
     )?;
 
-    tx.commit()?;
-
-    // TODO: WRITE TO REC.TOML
+    update_toml(Project {
+        ignore: project.ignore.clone(),
+        name: project.name.clone(),
+        remotes: project.remotes.clone(),
+        branch: branch_name.to_string(),
+        id: project.id.clone(),
+        matcher: OnceLock::new(),
+    })?;
     Ok(())
 }
 
@@ -124,7 +131,8 @@ pub fn save(
 VALUES ( ?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
     );
-    create_branch(&tx, project, user, &save_id)?;
+    create_branch(&tx, project, user, &save_id, &project.branch)?;
+    switch_branch(&tx, project, &project.branch)?;
     tx.execute(
         &save_query,
         params![

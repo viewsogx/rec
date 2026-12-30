@@ -20,7 +20,6 @@
 - [ ] **Directory/file conflicts remain.** Saved file vs directory conflict returns access denied and leaves exit 0; no preflight conflict validation or rollback.
 - [ ] **Several commands panic with TODO-style implementations.** `branch`, `merge`, `sync`, `release`, and `update` exited 101 via panics; `login` and `clone` remain incomplete/specialized, and `push` is currently no-op/unknown depending dispatcher.
 
-
 ## Critical
 
 - [x] **Fresh-project save fails.** After `rec init` in a completely fresh project, `rec save` fails with `The system cannot find the path specified. (os error 3)`. Cause: `save()` calls `clean()` before `save_files()` creates `%APPDATA%\.rec\data\<project-id>`. Pre-create the blob dir or make `clean()` handle missing/nonexistent project blob dirs as empty.

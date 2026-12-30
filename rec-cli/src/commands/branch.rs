@@ -1,6 +1,10 @@
+use std::io;
+
 use colored::Colorize;
+use rec_core::create_branch;
 use rec_core::get_all_branches;
 use rec_core::get_branch;
+use rec_core::get_last_save;
 use rec_core::get_local_user;
 use rec_core::switch_branch;
 
@@ -47,19 +51,47 @@ pub fn branch_command(args: &[String]) {
         return;
     };
 
-    let branch_name = &args[1];
+    let mut branch_name: String = args[1].to_string();
+    let mut should_create_branch = false;
+    let mut head_save_id = String::new();
 
     // CHECK IF BRANCH EXISTS -> IF NOT: CREATE IT?
-    let Ok(branch) = get_branch(&db, &project, branch_name) else {
-        // TODO
+    if let Ok(branch) = get_branch(&db, &project, &branch_name) {
+        branch_name = branch.name
+    } else {
         println!("Branch not found. Create and switch to it? (y/N)");
+
+        let mut answer = String::new();
+        io::stdin().read_line(&mut answer).unwrap();
+
+        let last_save = get_last_save(&db, &project);
+        if last_save.is_ok() {
+            head_save_id = last_save.unwrap().id;
+        }
+
+        if answer.trim().to_lowercase() == "y" {
+            should_create_branch = true;
+        }
+    }
+    let Ok(tx) = db.transaction() else {
+        eprintln!("Error: Couldn't prepare local database transaction");
         return;
     };
-    if let Err(err) = switch_branch(&mut db, &project, &branch) {
+
+    if should_create_branch {
+        if let Err(err) = create_branch(&tx, &project, &user, &head_save_id, &branch_name) {
+            eprintln!("Failed to create branch: {err}");
+            return;
+        }
+    }
+    if let Err(err) = switch_branch(&tx, &project, &branch_name) {
         eprintln!(
-            "Failed to switch from branch {} to {}",
+            "Failed to switch from branch {} to {}: {err}",
             project.branch.yellow(),
-            branch.name.bright_yellow()
+            branch_name.bright_yellow()
         )
+    }
+    if let Err(err) = tx.commit() {
+        eprintln!("{err}");
     }
 }

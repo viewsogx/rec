@@ -108,23 +108,23 @@ rec load <save-id>
 
 ## Commands
 
-| Command | Alias | Status | Description |
-| --- | --- | --- | --- |
-| `rec init` | `rec i` | **Available** | Create `rec.toml` and initialize project tables |
-| `rec save <message>` | `rec s` | **Available** | Snapshot the current working directory |
-| `rec list <limit>` | `rec ls` | **Available** | Show recent saves; the limit argument is required |
-| `rec load <save-id>` | `rec ld` | **Available** | Restore files from a snapshot; behavior is destructive |
-| `rec status` | `rec ss` | **Available** | Compare the working directory with the latest save |
-| `rec diff <file>` | `rec d` | **Available** | Show text or binary changes against the latest save |
-| `rec clean` | `rec gc` | **Available** | Remove orphan rows and project blobs |
-| `rec revert` | `rec rev` | **Available** | Restore the newest save whose `generated` flag is false |
-| `rec login <alias>` | `rec lg` | **Partial** | Set a local alias and optionally log in to configured remotes |
-| `rec help` | `rec h` | **Available** | Print the built-in command reference |
-| `rec branch` | `rec b` | **Not implemented** | Reserved command; currently panics |
-| `rec merge` | `rec m` | **Not implemented** | Reserved command; currently panics |
-| `rec sync` | `rec sy` | **Not implemented** | Reserved command; currently panics |
-| `rec update` | `rec up` | **Not implemented** | Reserved command; currently panics |
-| `rec release` | `rec rel` | **Not implemented** | Reserved command; currently panics |
+| Command              | Alias     | Status              | Description                                                   |
+| -------------------- | --------- | ------------------- | ------------------------------------------------------------- |
+| `rec init`           | `rec i`   | **Available**       | Create `rec.toml` and initialize project tables               |
+| `rec save <message>` | `rec s`   | **Available**       | Snapshot the current working directory                        |
+| `rec list <limit>`   | `rec ls`  | **Available**       | Show recent saves; the limit argument is required             |
+| `rec load <save-id>` | `rec ld`  | **Available**       | Restore files from a snapshot; behavior is destructive        |
+| `rec status`         | `rec ss`  | **Available**       | Compare the working directory with the latest save            |
+| `rec diff <file>`    | `rec d`   | **Available**       | Show text or binary changes against the latest save           |
+| `rec clean`          | `rec gc`  | **Available**       | Remove orphan rows and project blobs                          |
+| `rec revert`         | `rec rev` | **Available**       | Restore the newest save whose `generated` flag is false       |
+| `rec login <alias>`  | `rec lg`  | **Partial**         | Set a local alias and optionally log in to configured remotes |
+| `rec help`           | `rec h`   | **Available**       | Print the built-in command reference                          |
+| `rec branch`         | `rec b`   | **Not implemented** | Reserved command; currently panics                            |
+| `rec merge`          | `rec m`   | **Not implemented** | Reserved command; currently panics                            |
+| `rec sync`           | `rec sy`  | **Not implemented** | Reserved command; currently panics                            |
+| `rec update`         | `rec up`  | **Not implemented** | Reserved command; currently panics                            |
+| `rec release`        | `rec rel` | **Not implemented** | Reserved command; currently panics                            |
 
 Global command behavior:
 
@@ -226,13 +226,13 @@ branch = "main"
 id = "9ccc861b1132"
 ```
 
-| Key | Type | Description |
-| --- | --- | --- |
-| `name` | string | Human-readable project name |
-| `ignore` | array of strings | Glob patterns excluded from snapshots |
+| Key       | Type             | Description                                      |
+| --------- | ---------------- | ------------------------------------------------ |
+| `name`    | string           | Human-readable project name                      |
+| `ignore`  | array of strings | Glob patterns excluded from snapshots            |
 | `remotes` | array of strings | Remote hosts used by authentication-related code |
-| `branch` | string | Branch name recorded in save rows |
-| `id` | string | Twelve-character hexadecimal project ID |
+| `branch`  | string           | Branch name recorded in save rows                |
+| `id`      | string           | Twelve-character hexadecimal project ID          |
 
 `rec init` uses the current directory name and generates a project ID. If `id` is missing, the CLI validates or generates one and updates `rec.toml`.
 
@@ -251,11 +251,11 @@ rec uses the platform data directory returned by `dirs`, then appends `.rec`:
     └── ALIAS                 # set by rec login
 ```
 
-| Platform | Default database location |
-| --- | --- |
-| Linux | `~/.local/share/.rec/db/data.sqlite` |
-| macOS | `~/Library/Application Support/.rec/db/data.sqlite` |
-| Windows | `%APPDATA%\.rec\db\data.sqlite` |
+| Platform | Default database location                           |
+| -------- | --------------------------------------------------- |
+| Linux    | `~/.local/share/.rec/db/data.sqlite`                |
+| macOS    | `~/Library/Application Support/.rec/db/data.sqlite` |
+| Windows  | `%APPDATA%\.rec\db\data.sqlite`                     |
 
 On Windows, the `.rec` directory is hidden through the `hf` crate.
 
