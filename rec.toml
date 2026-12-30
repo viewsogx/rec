@@ -3,4 +3,7 @@ id = "9ccc861b1132"
 name = "rec"
 remotes = ["recbase.live"]
 branch = "main"
-ignore = ["target", ".git"]
+ignore = [
+    "target",
+    ".git",
+]
