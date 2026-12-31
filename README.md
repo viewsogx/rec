@@ -24,7 +24,7 @@
 
 **rec** is a local snapshot-based version control CLI written in Rust. It does not wrap Git or use a staging area. Instead, `rec save` captures complete file contents from the current directory: files are hashed with **BLAKE3**, compressed with **zstd**, and stored in a project-scoped object directory. A local **SQLite** database records saves and the files in each snapshot.
 
-The workspace contains a reusable core library (`rec-core`), the `rec` binary (`rec-cli`), and an experimental Axum-based `test-server` used for authentication and server development. Local snapshot creation, listing, loading, status, diff, cleanup, and revert operations are implemented. Branching, merging, syncing, updates, releases, and remote repository workflows remain incomplete.
+The workspace contains a reusable core library (`rec-core`), the `rec` binary (`rec-cli`), and an experimental Axum-based `test-server` used for authentication and server development. Local snapshot creation, listing, loading, status, diff, cleanup, revert, and local branch management are implemented. Merging, syncing, updates, releases, and remote repository workflows remain incomplete.
 
 > [!WARNING]
 > rec is an early-development prototype. Restore and cleanup operations can be destructive or leave partial state, and symlinks, corrupt blobs, concurrent processes, and large files are not handled safely. Read [Limitations](#limitations) before using rec on important data.
@@ -88,13 +88,14 @@ mkdir my-project
 cd my-project
 
 rec init
+rec login <username-or-email> --local
 printf 'hello, rec\n' > notes.txt
 
 rec save "first snapshot"
 rec list 5
 ```
 
-`rec init` creates `rec.toml` in the current directory. `rec save` walks the project, skips ignored or symlinked paths, hashes and compresses files, stores blobs, and adds a save record.
+`rec init` creates `rec.toml` in the current directory. `rec login ... --local` sets the local user alias (`<data-dir>/.rec/ALIAS`), which `save`, `load`, `revert`, and branch creation require. `rec save` walks the project, skips ignored or symlinked paths, hashes and compresses files, stores blobs, and adds a save record to the current branch.
 
 Restore a snapshot by save ID:
 
@@ -108,23 +109,25 @@ rec load <save-id>
 
 ## Commands
 
-| Command              | Alias     | Status              | Description                                                   |
-| -------------------- | --------- | ------------------- | ------------------------------------------------------------- |
-| `rec init`           | `rec i`   | **Available**       | Create `rec.toml` and initialize project tables               |
-| `rec save <message>` | `rec s`   | **Available**       | Snapshot the current working directory                        |
-| `rec list <limit>`   | `rec ls`  | **Available**       | Show recent saves; the limit argument is required             |
-| `rec load <save-id>` | `rec ld`  | **Available**       | Restore files from a snapshot; behavior is destructive        |
-| `rec status`         | `rec ss`  | **Available**       | Compare the working directory with the latest save            |
-| `rec diff <file>`    | `rec d`   | **Available**       | Show text or binary changes against the latest save           |
-| `rec clean`          | `rec gc`  | **Available**       | Remove orphan rows and project blobs                          |
-| `rec revert`         | `rec rev` | **Available**       | Restore the newest save whose `generated` flag is false       |
-| `rec login <alias>`  | `rec lg`  | **Partial**         | Set a local alias and optionally log in to configured remotes |
-| `rec help`           | `rec h`   | **Available**       | Print the built-in command reference                          |
-| `rec branch`         | `rec b`   | **Not implemented** | Reserved command; currently panics                            |
-| `rec merge`          | `rec m`   | **Not implemented** | Reserved command; currently panics                            |
-| `rec sync`           | `rec sy`  | **Not implemented** | Reserved command; currently panics                            |
-| `rec update`         | `rec up`  | **Not implemented** | Reserved command; currently panics                            |
-| `rec release`        | `rec rel` | **Not implemented** | Reserved command; currently panics                            |
+| Command                       | Alias     | Status              | Description                                                                           |
+| ----------------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------- |
+| `rec init`                    | `rec i`   | **Available**       | Create `rec.toml` and initialize project tables                                       |
+| `rec save <message>`          | `rec s`   | **Available**       | Snapshot the current working directory on the active branch                           |
+| `rec list <limit>`            | `rec ls`  | **Available**       | Show recent saves of the active branch; the limit argument is required                |
+| `rec load <save-id>`          | `rec ld`  | **Available**       | Restore files from a snapshot; behavior is destructive                                |
+| `rec status`                  | `rec ss`  | **Available**       | Compare the working directory with the latest save                                    |
+| `rec diff <file>`             | `rec d`   | **Available**       | Show text or binary changes against the latest save                                   |
+| `rec branch`                  | `rec b`   | **Available**       | List branches; `rec branch <name>` switches to or creates a branch                    |
+| `rec clean`                   | `rec gc`  | **Available**       | Remove orphan rows and project blobs, printing a cleanup report                       |
+| `rec revert`                  | `rec rev` | **Available**       | Restore the newest save whose `generated` flag is false                               |
+| `rec login <alias> [--local]` | `rec lg`  | **Partial**         | Set a local alias; with remotes configured, log in to them unless `--local` is passed |
+| `rec help`                    | `rec h`   | **Available**       | Print the built-in command reference                                                  |
+| `rec merge`                   | `rec m`   | **Not implemented** | Reserved command; currently panics                                                    |
+| `rec sync`                    | `rec sy`  | **Not implemented** | Reserved command; currently panics                                                    |
+| `rec update`                  | `rec up`  | **Not implemented** | Reserved command; currently panics                                                    |
+| `rec release`                 | `rec rel` | **Not implemented** | Reserved command; currently panics                                                    |
+
+Commands that modify or restore history (`save`, `load`, `revert`, and branch creation) require a local user set by `rec login`.
 
 Global command behavior:
 
@@ -137,6 +140,17 @@ Global command behavior:
 > [!IMPORTANT]
 > There is no `log` or `push` command. History is available through `rec list` / `rec ls`. Avoid invoking the reserved commands listed as not implemented: they use `todo!()` and will panic.
 
+#### Work with branches
+
+```bash
+rec login <alias> --local   # branch creation requires a local user
+rec branch                   # list all branches, active one marked
+rec branch feature           # switch to it, or create it if missing
+rec save "work on feature"
+```
+
+`rec branch <name>` switches to an existing branch. If the branch does not exist, rec asks whether to create it; a new branch is created at the latest save's ID (or the current branch head, if any save exists). Switching branches updates the `branch` key in `rec.toml` so subsequent commands operate on the selected branch.
+
 ### Common workflows
 
 #### Inspect recent history
@@ -145,7 +159,7 @@ Global command behavior:
 rec list 10
 ```
 
-The newest saves are shown first. Timestamps are formatted as RFC3339 UTC. Comments longer than 20 characters are truncated in the table.
+The newest saves of the active branch are shown first under a `SAVE LOGS - <project> - BRANCH <branch>` header. Timestamps are formatted as RFC3339 UTC. Author and comment columns are truncated to 20 and 30 characters.
 
 #### Check the working directory
 
@@ -169,7 +183,7 @@ To restore the newest ordinary save instead of selecting an ID:
 rec revert
 ```
 
-`revert` finds the newest save with `generated = false`, so generated load snapshots are skipped.
+`revert` finds the newest save with `generated = false`, so generated load snapshots are skipped. `rec load` refuses to run while the working directory has unsaved changes; commit them with `rec save` or discard them with `rec revert` first.
 
 #### Exclude files and directories
 
@@ -206,10 +220,11 @@ flowchart LR
 
 A save performs these steps:
 
-1. Walk the project recursively, skipping ignored paths and symlinks.
-2. Hash each file with BLAKE3 and compress it with zstd.
-3. Write the compressed blob under `objects/<project-id>/<hash>`, unless it already exists.
-4. Insert one hash row for each saved file and one save row in SQLite.
+1. Check that a local user is set and that the working directory has changes.
+2. Walk the project recursively, skipping ignored paths and symlinks.
+3. Hash each file with BLAKE3 and compress it with zstd.
+4. Write the compressed blob under `objects/<project-id>/<hash>`, unless it already exists.
+5. Create and activate the current branch if it does not exist yet, then insert one hash row for each saved file and one save row in SQLite, all inside a transaction.
 
 The save routine skips files larger than 2.1 GB and reports them as oversized. After loading, rec creates a generated save whose comment is `<< Loaded save: <id> >>`.
 
@@ -226,13 +241,13 @@ branch = "main"
 id = "9ccc861b1132"
 ```
 
-| Key       | Type             | Description                                      |
-| --------- | ---------------- | ------------------------------------------------ |
-| `name`    | string           | Human-readable project name                      |
-| `ignore`  | array of strings | Glob patterns excluded from snapshots            |
-| `remotes` | array of strings | Remote hosts used by authentication-related code |
-| `branch`  | string           | Branch name recorded in save rows                |
-| `id`      | string           | Twelve-character hexadecimal project ID          |
+| Key       | Type             | Description                                                           |
+| --------- | ---------------- | --------------------------------------------------------------------- |
+| `name`    | string           | Human-readable project name                                           |
+| `ignore`  | array of strings | Glob patterns excluded from snapshots                                 |
+| `remotes` | array of strings | Remote hosts used by authentication-related code                      |
+| `branch`  | string           | Active branch name; updated by `rec branch` and recorded in save rows |
+| `id`      | string           | Twelve-character hexadecimal project ID                               |
 
 `rec init` uses the current directory name and generates a project ID. If `id` is missing, the CLI validates or generates one and updates `rec.toml`.
 
@@ -263,6 +278,7 @@ The database contains:
 
 - `saves_<project-id>` — save ID, millisecond timestamp, branch, comment, generated flag, and author
 - `hashes_<project-id>` — row ID, save ID, file name, BLAKE3 hash, and original size
+- `branches_<project-id>` — row ID, author, branch name (unique), active flag, head save ID, and creation/update timestamps; a partial unique index guarantees at most one active branch
 - `access_tokens` — remote authentication token metadata
 
 A `hashes_<project-id>` index is created on the hash column.
@@ -302,9 +318,9 @@ public/                README logo and demo media
 - [ ] Prevent symlink and junction escape or traversal loops
 - [ ] Handle oversized files explicitly and consistently
 - [ ] Add useful nonzero exit codes and consistent error handling
-- [ ] Implement branches, merging, and conflict handling
+- [ ] Implement merging and conflict handling
 - [ ] Implement remote authentication, object sync, pull, and clone
-- [ ] Implement `sync`, `update`, `release`, and `branch` commands
+- [ ] Implement `sync`, `update`, and `release` commands
 - [ ] Add unit, integration, and concurrency tests
 - [ ] Add cross-platform release binaries and installers
 - [ ] Consider optional Git interoperability
@@ -313,7 +329,7 @@ public/                README logo and demo media
 
 rec is a working prototype, not a complete replacement for Git.
 
-- **No remote repository workflow.** Branch, merge, sync, update, and release commands currently panic. Login contains partial local-token and remote HTTP support, but there is no usable push/pull/sync implementation.
+- **No remote repository workflow.** Merge, sync, update, and release commands currently panic. Local branch listing, creation, and switching work, and login contains partial local-token and remote HTTP support, but there is no usable push/pull/sync implementation.
 - **Restore is destructive and non-transactional.** `load` writes files sequentially and deletes unmatched paths afterward. Failures can leave a partially restored project.
 - **Load undo-save semantics are incomplete.** Load creates a generated save after restoration. It does not reliably save the exact pre-load working state.
 - **Absolute paths are stored in snapshot rows.** Ordinary restore now has relative-copy handling in some cases, but copied or moved projects and UNC paths can still behave inconsistently.
