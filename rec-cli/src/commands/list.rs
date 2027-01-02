@@ -48,7 +48,7 @@ pub fn list_command(args: &[String]) {
                     "{}",
                     format!(
                         "{:<12}  {:<24}  {:<23}  {}",
-                        "id", "timestamp", "author", "comment"
+                        "ID", "TIMESTAMP", "AUTHOR", "COMMENT"
                     )
                     .red()
                 );
@@ -67,7 +67,7 @@ pub fn list_command(args: &[String]) {
     }
 }
 
-fn truncate_string(text: String, max: usize) -> String {
+pub fn truncate_string(text: String, max: usize) -> String {
     let chars = text.chars();
     if chars.clone().count() > max {
         return [&chars.take(max).collect::<String>(), "..."].concat();

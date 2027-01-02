@@ -7,7 +7,9 @@ use rec_core::get_all_branches;
 use rec_core::get_branch;
 use rec_core::get_last_save;
 use rec_core::switch_branch;
+use rec_core::utils::format_timestamp;
 
+use crate::commands::list::truncate_string;
 use crate::project::open_project;
 
 pub fn branch_command(args: &[String]) {
@@ -28,20 +30,50 @@ pub fn branch_command(args: &[String]) {
     };
 
     if args.len() == 1 {
-        let Ok(all_branches) = get_all_branches(&db, &project) else {
+        let Ok(mut all_branches) = get_all_branches(&db, &project) else {
             eprintln!("Failed to query branches.");
             return;
         };
         if all_branches.is_empty() {
             println!("No branches found yet.")
         } else {
+            println!("\nALL BRANCHES - {}\n", project.name.yellow());
+            println!(
+                "{}",
+                format!(
+                    "{:<20}  {:<14}  {:<24}  {:<24}  {}",
+                    "NAME", "HEAD", "CREATED", "UPDATED", "ACTIVE",
+                )
+                .red()
+            );
+            all_branches.sort_by(|a, b| {
+                b.active
+                    .cmp(&a.active)
+                    .then_with(|| b.updated_at.cmp(&a.updated_at))
+            });
             for branch in all_branches {
+                let updated_at = format_timestamp(branch.updated_at);
+                let created_at = format_timestamp(branch.created_at);
+
                 let active_display = if branch.active {
                     &"active".bright_green().to_string()
                 } else {
-                    "inactive"
+                    ""
                 };
-                println!("{} {}", branch.name, active_display)
+
+                let head_save_id = match branch.head_save_id {
+                    Some(head) => head,
+                    None => "NONE".to_string(),
+                };
+
+                println!(
+                    "{:<20}  {:<14}  {:<24}  {:<24}  {}",
+                    truncate_string(branch.name, 20),
+                    head_save_id,
+                    created_at,
+                    updated_at,
+                    active_display
+                )
             }
         }
         return;
