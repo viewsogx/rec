@@ -1,6 +1,6 @@
 use colored::Colorize;
+use rec_core::list;
 use rec_core::utils::format_timestamp;
-use rec_core::{get_local_user, list};
 
 use crate::project::open_project;
 
@@ -23,11 +23,8 @@ pub fn list_command(args: &[String]) {
         eprintln!("Limit must be a positive number.");
         return;
     }
-    let Ok(user) = get_local_user() else {
-        eprintln!("Please login first: {}", " rec login <alias>".cyan());
-        return;
-    };
-    let Some((db, project)) = open_project(Some(&user)) else {
+
+    let Some((db, project)) = open_project() else {
         return;
     };
 

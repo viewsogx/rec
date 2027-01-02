@@ -34,13 +34,12 @@ pub fn get_local_user() -> Result<String, Error> {
 pub fn create_branch(
     tx: &Transaction,
     project: &Project,
-    user: &String,
     head_save_id: Option<&String>,
     branch_name: &String,
 ) -> Result<(), Error> {
     // TODO. change the head_save_id, updated_at if the branch exists
     let create_branch_query = format!(
-        r#"INSERT INTO "branches_{}"(author, name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)
+        r#"INSERT INTO "branches_{}"(name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?)
         ON CONFLICT(name) DO UPDATE SET
             name = excluded.name,
             created_at = excluded.created_at;"#,
@@ -50,7 +49,7 @@ pub fn create_branch(
 
     tx.execute(
         &create_branch_query,
-        params![user, branch_name, false, head_save_id, timestamp, timestamp],
+        params![branch_name, false, head_save_id, timestamp, timestamp],
     )?;
     Ok(())
 }
@@ -138,7 +137,7 @@ pub fn save(
 
     let large_files = save_files(&tx, direcory, project, &save_id)?;
 
-    create_branch(&tx, project, user, Some(&save_id), &project.branch.name)?;
+    create_branch(&tx, project, Some(&save_id), &project.branch.name)?;
     switch_branch(&tx, project, &project.branch.name)?;
 
     let save_query = format!(

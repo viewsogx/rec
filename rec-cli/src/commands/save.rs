@@ -21,7 +21,7 @@ pub fn save_command(args: &[String]) {
         eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
-    let Some((mut db, project)) = open_project(Some(&user)) else {
+    let Some((mut db, project)) = open_project() else {
         return;
     };
     let large_files = match save(&mut db, Path::new("."), &args[1], &project, &user, false) {

@@ -17,7 +17,7 @@ pub fn revert_command(args: &[String]) {
         eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
-    let Some((mut db, project)) = open_project(Some(&user)) else {
+    let Some((mut db, project)) = open_project() else {
         return;
     };
     match revert(&mut db, &project, &user) {

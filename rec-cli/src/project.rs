@@ -122,44 +122,40 @@ fn open_db() -> Option<Connection> {
     }
 }
 
-pub fn open_project(user: Option<&str>) -> Option<(Connection, Project)> {
+pub fn open_project() -> Option<(Connection, Project)> {
     let mut project = load_project()?;
     let mut db = open_db()?;
 
     if !create_project_tables(&mut db, &project) {
         return None;
     }
-    if let Some(user) = user {
-        match get_active_branch(&db, &project) {
-            Err(err) => {
-                eprintln!("{err}");
-                println!("Attempting to create local BRANCH {}", "main".yellow());
+    match get_active_branch(&db, &project) {
+        Err(err) => {
+            eprintln!("{err}");
+            println!("Attempting to create local BRANCH {}", "main".yellow());
 
-                let Ok(tx) = db.transaction() else {
-                    eprintln!("Error: Couldn't prepare local database transaction");
-                    return None;
-                };
+            let Ok(tx) = db.transaction() else {
+                eprintln!("Error: Couldn't prepare local database transaction");
+                return None;
+            };
 
-                if let Err(err) =
-                    create_branch(&tx, &project, &user.to_string(), None, &"main".to_string())
-                {
-                    eprintln!("Failed to create default BRANCH main: {err}");
-                    return None;
-                };
-                if let Err(err) = switch_branch(&tx, &project, &"main".to_string()) {
-                    eprintln!("Failed to switch to default BRANCH main: {err}");
-                    return None;
-                };
-                if let Err(err) = tx.commit() {
-                    eprintln!("Failed to commit local database transaction: {err}");
-                    return None;
-                };
+            if let Err(err) = create_branch(&tx, &project, None, &"main".to_string()) {
+                eprintln!("Failed to create default BRANCH main: {err}");
+                return None;
+            };
+            if let Err(err) = switch_branch(&tx, &project, &"main".to_string()) {
+                eprintln!("Failed to switch to default BRANCH main: {err}");
+                return None;
+            };
+            if let Err(err) = tx.commit() {
+                eprintln!("Failed to commit local database transaction: {err}");
+                return None;
+            };
 
-                println!("Created default BRANCH {}", "main".yellow())
-            }
-            Ok(active_branch) => {
-                project.branch = active_branch;
-            }
+            println!("Created default BRANCH {}", "main".yellow())
+        }
+        Ok(active_branch) => {
+            project.branch = active_branch;
         }
     }
 

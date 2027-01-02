@@ -6,7 +6,6 @@ use rec_core::create_branch;
 use rec_core::get_all_branches;
 use rec_core::get_branch;
 use rec_core::get_last_save;
-use rec_core::get_local_user;
 use rec_core::switch_branch;
 
 use crate::project::open_project;
@@ -23,11 +22,8 @@ pub fn branch_command(args: &[String]) {
         );
         return;
     }
-    let Ok(user) = get_local_user() else {
-        eprintln!("Please login first: {}", " rec login <alias>".cyan());
-        return;
-    };
-    let Some((mut db, project)) = open_project(Some(&user)) else {
+
+    let Some((mut db, project)) = open_project() else {
         return;
     };
 
@@ -83,7 +79,7 @@ pub fn branch_command(args: &[String]) {
     };
 
     if should_create_branch {
-        if let Err(err) = create_branch(&tx, &project, &user, Some(&head_save_id), &branch_name) {
+        if let Err(err) = create_branch(&tx, &project, Some(&head_save_id), &branch_name) {
             eprintln!("Failed to create branch: {err}");
             return;
         }

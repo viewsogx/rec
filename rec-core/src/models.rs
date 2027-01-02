@@ -25,7 +25,6 @@ pub struct Project {
 #[derive(FromRow, Debug)]
 pub struct Branch {
     pub id: u32,
-    pub author: String,
     pub name: String,
     pub head_save_id: Option<String>,
     pub active: bool,
@@ -38,7 +37,6 @@ impl Default for Branch {
         Self {
             name: "main".into(),
             id: u32::default(),
-            author: String::default(),
             head_save_id: None,
             active: false,
             created_at: get_timestamp(),
