@@ -34,7 +34,7 @@ pub async fn login_command(args: &[String]) {
             return;
         }
         Ok(alias) => {
-            let Some((mut db, project)) = open_project() else {
+            let Some((mut db, project)) = open_project(None) else {
                 return;
             };
             if let Err(err) = set_local_user(&alias) {

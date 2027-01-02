@@ -35,20 +35,19 @@ pub fn create_branch(
     tx: &Transaction,
     project: &Project,
     user: &String,
-    head_save_id: &String,
+    head_save_id: Option<&String>,
     branch_name: &String,
 ) -> Result<(), Error> {
     // TODO. change the head_save_id, updated_at if the branch exists
     let create_branch_query = format!(
-        r#"INSERT OR IGNORE INTO "branches_{}"(author, name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)"#,
+        r#"INSERT INTO "branches_{}"(author, name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)
+        ON CONFLICT(name) DO UPDATE SET
+            name = excluded.name,
+            created_at = excluded.created_at;"#,
         project.id.as_ref().unwrap()
     );
     let timestamp = get_timestamp();
-    let head_save_id = if head_save_id == "" {
-        None
-    } else {
-        Some(head_save_id)
-    };
+
     tx.execute(
         &create_branch_query,
         params![user, branch_name, false, head_save_id, timestamp, timestamp],
@@ -77,13 +76,22 @@ pub fn switch_branch(
         ignore: project.ignore.clone(),
         name: project.name.clone(),
         remotes: project.remotes.clone(),
-        branch: branch_name.to_string(),
+        branch: Branch::default(),
         id: project.id.clone(),
         matcher: OnceLock::new(),
     })?;
     Ok(())
 }
 
+pub fn get_active_branch(db: &Connection, project: &Project) -> Result<Branch, Error> {
+    let query = format!(
+        r#"SELECT * FROM "branches_{}" WHERE active = 1"#,
+        project.id.as_ref().unwrap()
+    );
+    Ok(db
+        .query_one(&query, [], Branch::try_from_row)
+        .map_err(|_| anyhow!("No active branch found"))?)
+}
 pub fn get_all_branches(db: &Connection, project: &Project) -> Result<Vec<Branch>, RusqliteError> {
     let query = format!(
         r#"SELECT * FROM "branches_{}""#,
@@ -126,14 +134,12 @@ pub fn save(
         return Err(anyhow!("No files were changed"));
     }
 
-    get_branch(db, project, &project.branch)?;
-
     let tx = db.transaction()?;
 
     let large_files = save_files(&tx, direcory, project, &save_id)?;
 
-    create_branch(&tx, project, user, &save_id, &project.branch)?;
-    switch_branch(&tx, project, &project.branch)?;
+    create_branch(&tx, project, user, Some(&save_id), &project.branch.name)?;
+    switch_branch(&tx, project, &project.branch.name)?;
 
     let save_query = format!(
         r#"INSERT INTO "saves_{}"
@@ -146,7 +152,7 @@ VALUES ( ?, ?, ?, ?, ?, ?)"#,
         params![
             save_id,
             get_timestamp(),
-            &project.branch,
+            &project.branch.name,
             comment,
             generated,
             user
@@ -237,7 +243,7 @@ pub fn init() -> Result<(), Error> {
         .to_string();
     let project: Project = Project {
         name: default_name,
-        branch: "main".into(),
+        branch: Branch::default(),
         ignore: Vec::new(),
         remotes: vec!["recbase.live".into()],
         id: Some(generate_id()),
@@ -558,7 +564,7 @@ pub fn list(db: &Connection, project: &Project, limit: u32) -> Result<Vec<Save>,
     );
     let Ok(saves): Result<Vec<Save>, _> = db
         .prepare(&query)?
-        .query_map(params![project.branch], Save::try_from_row)?
+        .query_map(params![project.branch.name], Save::try_from_row)?
         .collect()
     else {
         return Err(anyhow!(

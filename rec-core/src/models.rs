@@ -6,7 +6,7 @@ use std::{path::Path, sync::OnceLock};
 
 use crate::{
     models::Credential::{Email, Username},
-    utils::normalize_path,
+    utils::{get_timestamp, normalize_path},
 };
 
 #[derive(Debug, Serialize, Deserialize, Default)]
@@ -14,14 +14,15 @@ pub struct Project {
     pub id: Option<String>,
     pub name: String,
     pub remotes: Vec<String>,
-    pub branch: String,
     pub ignore: Vec<String>,
 
+    #[serde(skip)]
+    pub branch: Branch,
     #[serde(skip)]
     pub matcher: OnceLock<GlobSet>,
 }
 
-#[derive(FromRow)]
+#[derive(FromRow, Debug)]
 pub struct Branch {
     pub id: u32,
     pub author: String,
@@ -30,6 +31,20 @@ pub struct Branch {
     pub active: bool,
     pub created_at: i64,
     pub updated_at: i64,
+}
+
+impl Default for Branch {
+    fn default() -> Self {
+        Self {
+            name: "main".into(),
+            id: u32::default(),
+            author: String::default(),
+            head_save_id: None,
+            active: false,
+            created_at: get_timestamp(),
+            updated_at: get_timestamp(),
+        }
+    }
 }
 
 pub struct CleanReport {

@@ -16,7 +16,7 @@ pub fn diff_command(args: &[String]) {
     }
 
     let file_name = &args[1];
-    let Some((db, project)) = open_project() else {
+    let Some((db, project)) = open_project(None) else {
         return;
     };
     let normalized = file_name.replace('\\', "/");

@@ -12,7 +12,8 @@ pub fn status_command(args: &[String]) {
         );
         return;
     }
-    let Some((db, project)) = open_project() else {
+
+    let Some((db, project)) = open_project(None) else {
         return;
     };
 

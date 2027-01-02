@@ -23,7 +23,11 @@ pub fn branch_command(args: &[String]) {
         );
         return;
     }
-    let Some((mut db, project)) = open_project() else {
+    let Ok(user) = get_local_user() else {
+        eprintln!("Please login first: {}", " rec login <alias>".cyan());
+        return;
+    };
+    let Some((mut db, project)) = open_project(Some(&user)) else {
         return;
     };
 
@@ -46,11 +50,6 @@ pub fn branch_command(args: &[String]) {
         }
         return;
     }
-
-    let Ok(user) = get_local_user() else {
-        eprintln!("Please login first: {}", " rec login <alias>".cyan());
-        return;
-    };
 
     let mut branch_name: String = args[1].to_string();
     let mut should_create_branch = false;
@@ -84,7 +83,7 @@ pub fn branch_command(args: &[String]) {
     };
 
     if should_create_branch {
-        if let Err(err) = create_branch(&tx, &project, &user, &head_save_id, &branch_name) {
+        if let Err(err) = create_branch(&tx, &project, &user, Some(&head_save_id), &branch_name) {
             eprintln!("Failed to create branch: {err}");
             return;
         }
@@ -93,7 +92,7 @@ pub fn branch_command(args: &[String]) {
     if let Err(err) = switch_branch(&tx, &project, &branch_name) {
         eprintln!(
             "Failed to switch from branch {} to {}: {err}",
-            project.branch.yellow(),
+            project.branch.name.yellow(),
             branch_name.bright_yellow()
         );
         return;

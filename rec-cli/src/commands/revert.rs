@@ -13,15 +13,14 @@ pub fn revert_command(args: &[String]) {
         );
         return;
     }
-
-    let Some((mut db, project)) = open_project() else {
-        return;
-    };
     let Ok(user) = get_local_user() else {
         eprintln!("Please login first: {}", " rec login <alias>".cyan());
         return;
     };
-    match revert(&mut db, &project,  &user) {
+    let Some((mut db, project)) = open_project(Some(&user)) else {
+        return;
+    };
+    match revert(&mut db, &project, &user) {
         Ok(save_id) => {
             println!("Successfully restored save {}.", save_id.bright_green());
         }
