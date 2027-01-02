@@ -37,12 +37,12 @@ pub fn create_branch(
     head_save_id: Option<&String>,
     branch_name: &String,
 ) -> Result<(), Error> {
-    // TODO. change the head_save_id, updated_at if the branch exists
     let create_branch_query = format!(
         r#"INSERT INTO "branches_{}"(name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?)
         ON CONFLICT(name) DO UPDATE SET
-            name = excluded.name,
-            created_at = excluded.created_at;"#,
+        active = excluded.active,
+        head_save_id = excluded.head_save_id,
+        updated_at = excluded.updated_at;"#,
         project.id.as_ref().unwrap()
     );
     let timestamp = get_timestamp();
