@@ -20,7 +20,10 @@ fn create_project_tables(db: &mut Connection, project: &Project) -> bool {
         "#
     );
     let create_save_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE, author TEXT NOT NULL)"#
+        r#"CREATE TABLE IF NOT EXISTS "saves_{project_id}" (id TEXT PRIMARY KEY, timestamp INTEGER NOT NULL, branch TEXT NOT NULL, comment TEXT NOT NULL, generated BOOLEAN NOT NULL DEFAULT FALSE, author TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS "idx_branches_{project_id}"
+        ON "saves_{project_id}"(branch);
+        "#
     );
 
     let create_auth_table = r#"CREATE TABLE IF NOT EXISTS access_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, remote TEXT NOT NULL, token_hash TEXT NOT NULL, credential TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, UNIQUE(remote, credential));
@@ -31,7 +34,7 @@ fn create_project_tables(db: &mut Connection, project: &Project) -> bool {
         "#;
 
     let create_branches_table = format!(
-        r#"CREATE TABLE IF NOT EXISTS "branches_{project_id}" (id INTEGER PRIMARY KEY AUTOINCREMENT, author TEXT NOT NULL, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, head_save_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(name));
+        r#"CREATE TABLE IF NOT EXISTS "branches_{project_id}" (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT FALSE, head_save_id TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, UNIQUE(name));
 
         CREATE UNIQUE INDEX IF NOT EXISTS one_active_branch
         ON "branches_{project_id}"(name)
@@ -41,7 +44,7 @@ fn create_project_tables(db: &mut Connection, project: &Project) -> bool {
 
     if let Err(err) = tx
         .execute_batch(&create_hash_table)
-        .and_then(|_| tx.execute(&create_save_table, []))
+        .and_then(|_| tx.execute_batch(&create_save_table))
         .and_then(|_| tx.execute_batch(&create_auth_table))
         .and_then(|_| tx.execute_batch(&create_branches_table))
     {

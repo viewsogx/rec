@@ -264,14 +264,14 @@ pub fn status(db: &Connection, project: &Project) -> Result<Vec<ChangedFile>, Er
     let project_id = project.id.as_ref().unwrap();
 
     let query = format!(
-        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = "{}" AND branch = ?"#,
+        r#"SELECT file_name FROM "hashes_{}" WHERE save_id = "{}""#,
         project_id,
         get_last_save(db, project)?.id
     );
 
     let saved_files: HashSet<String> = db
         .prepare(&query)?
-        .query_map(params![project.branch.name], |row| row.get(0))?
+        .query_map([], |row| row.get(0))?
         .collect::<Result<HashSet<String>, rusqlite::Error>>()?;
 
     if saved_files.is_empty() {
@@ -323,15 +323,11 @@ pub fn diff(
     let current_file = fs::read(&file_path)?;
     let project_id = project.id.as_ref().unwrap();
     let query = format!(
-        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = "{}" AND branch = ?"#,
+        r#"SELECT * FROM "hashes_{}" WHERE file_name = ?1 AND save_id = "{}""#,
         project_id,
         get_last_save(db, project)?.id
     );
-    match db.query_one(
-        &query,
-        params![file_path, project.branch.name],
-        FileHash::try_from_row,
-    ) {
+    match db.query_one(&query, params![file_path], FileHash::try_from_row) {
         Ok(saved_file_struct) => {
             // if hashes match, return early
             if saved_file_struct.hash == blake3::hash(&current_file).to_hex().to_string() {
