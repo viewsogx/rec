@@ -38,6 +38,7 @@ pub fn create_branch(
     head_save_id: &String,
     branch_name: &String,
 ) -> Result<(), Error> {
+    // TODO. change the head_save_id, updated_at if the branch exists
     let create_branch_query = format!(
         r#"INSERT OR IGNORE INTO "branches_{}"(author, name, active, head_save_id, created_at, updated_at) VALUES(?, ?, ?, ?, ?, ?)"#,
         project.id.as_ref().unwrap()
